@@ -21,6 +21,11 @@ import { store } from '../store/automerge-store';
 import type { SignalData } from 'simple-peer';
 import { getCustody, putRecovery, type VaultPiece } from '../trust/custody';
 import { Mailbox, setMailbox } from '../box/mailbox';
+import { resetPresence } from '../store/presence';
+import type { OwnSyncState } from '../own/own-sync';
+import { deriveOwnRoom, type PairingPayload } from '../own/pairing';
+import { PairingSession, type PairingRole } from '../own/pairing-session';
+import type { P2PMessage } from '../types';
 
 export interface P2PManagerConfig {
   signalingUrl: string;
@@ -39,7 +44,31 @@ export type LinkEvent =
    * `received` dieses Gerät hat einen Teil erhalten, `missing` es gibt
    * nichts zu übergeben.
    */
-  | { type: 'recovery'; phase: 'connected' | 'sent' | 'delivered' | 'received' | 'missing' };
+  | { type: 'recovery'; phase: 'connected' | 'sent' | 'delivered' | 'received' | 'missing' }
+  /** Bei den anderen eigenen Geräten hat sich etwas geändert (siehe getOwnDevices) */
+  | { type: 'own' }
+  /**
+   * Koppeln eines weiteren eigenen Geräts: `number` beide Geräte zeigen die
+   * Prüfzahl, `sending` die Übergabe läuft, `received` dieses (neue) Gerät
+   * hat alles übernommen, `done` das neue Gerät hat bestätigt, `failed`
+   * abgebrochen oder nicht zustande gekommen.
+   */
+  | { type: 'pairing'; phase: 'number' | 'sending' | 'received' | 'done' | 'failed'; number?: string };
+
+/** Was dieses Gerät über die anderen eigenen Geräte weiß, die gerade verbunden sind */
+export interface OwnDevices {
+  /** Anzahl der gerade verbundenen anderen eigenen Geräte */
+  devices: number;
+  /** Gemeinsamer Zustand des Abgleichs; null, wenn keines verbunden ist */
+  state: OwnSyncState | null;
+}
+
+interface PairingContext {
+  roomCode: string;
+  role: PairingRole;
+  sessionId?: string;
+  session?: PairingSession;
+}
 
 interface Link {
   sessionId: string;
@@ -47,6 +76,8 @@ interface Link {
   controller: SyncController;
   roomCode?: string;
   connectionId?: string;
+  /** Die Gegenseite ist ein anderes eigenes Gerät */
+  own?: boolean;
   connectTimer: number | null;
 }
 
@@ -79,6 +110,12 @@ export class P2PManager implements SyncHost {
   private rejoinTimers: Map<string, number> = new Map();
   private invite: InviteContext | null = null;
   private recovery: RecoveryContext | null = null;
+  private pairing: PairingContext | null = null;
+  /** Raum, in dem sich die eigenen Geräte finden */
+  private ownRoom: string | null = null;
+  private ownStates: Map<string, OwnSyncState> = new Map(); // Sitzungs-ID → Abgleich
+  /** Nach dem Koppeln steht ein Neustart an; bis dahin wird nichts mehr übertragen */
+  private frozen = false;
   private linkListeners: Array<(event: LinkEvent) => void> = [];
   private statusListeners: Array<(status: SignalingStatus) => void> = [];
   private unsubscribeStore: (() => void) | null = null;
@@ -105,6 +142,12 @@ export class P2PManager implements SyncHost {
       this.localPubKey = keyPair.publicKey;
       this.localPrivateKey = keyPair.privateKey;
       this.localFingerprint = await createFingerprint(this.localPubKey);
+      try {
+        this.ownRoom = await deriveOwnRoom(keyPair);
+      } catch (error) {
+        // Ohne diesen Raum finden sich eigene Geräte nur über gemeinsame Kontakte
+        console.warn('Raum für eigene Geräte ließ sich nicht berechnen', error);
+      }
       if (this.destroyed) return;
 
       // Postfach: Änderungen kommen auch an, wenn der Kontakt gerade nicht da ist
@@ -149,6 +192,8 @@ export class P2PManager implements SyncHost {
       signaling.start();
       // Wurde schon vor dem Start eine Wiederherstellung begonnen, jetzt den Raum betreten
       if (this.recovery) signaling.joinRoom(this.recovery.roomCode);
+      if (this.pairing) signaling.joinRoom(this.pairing.roomCode);
+      if (this.ownRoom) signaling.joinRoom(this.ownRoom);
 
       // Karte oder Freigabe geändert? Dann von selbst übertragen.
       this.unsubscribeStore = store.onChange(() => this.scheduleSync());
@@ -308,6 +353,111 @@ export class P2PManager implements SyncHost {
     }, 500);
   }
 
+  // --- Mehrere eigene Geräte ---
+
+  /**
+   * Beginnt das Koppeln. Das neue Gerät (`joiner`) zeigt einen Code, das
+   * vorhandene Gerät (`giver`) gibt ihn ein.
+   */
+  startPairing(role: PairingRole, code?: string): string {
+    this.endPairing();
+    const roomCode = code ? normalizeConnectionCode(code) : generateConnectionCode();
+    this.pairing = { roomCode, role };
+    this.signalingClient?.joinRoom(roomCode);
+    return roomCode;
+  }
+
+  endPairing(): void {
+    if (!this.pairing) return;
+    const { roomCode, sessionId } = this.pairing;
+    this.pairing = null;
+    if (sessionId) this.teardown(sessionId, false);
+    this.signalingClient?.leaveRoom(roomCode);
+  }
+
+  /**
+   * Vorhandenes Gerät: Beide Geräte zeigen dieselbe Prüfzahl. Jetzt gehen
+   * der Geräteschlüssel und das Adressbuch auf das neue Gerät.
+   */
+  async confirmPairing(): Promise<boolean> {
+    const session = this.pairing?.session;
+    if (!session || this.pairing?.role !== 'giver') return false;
+    const sent = await session.confirm({
+      keyPair: { publicKey: this.localPubKey, privateKey: this.localPrivateKey },
+      snapshot: store.export(),
+    });
+    if (sent) this.emit({ type: 'pairing', phase: 'sending' });
+    return sent;
+  }
+
+  async onPairLinked(sessionId: string, send: (message: P2PMessage) => void): Promise<void> {
+    const pairing = this.pairing;
+    if (!pairing || pairing.sessionId !== sessionId) return;
+    pairing.session = new PairingSession(pairing.role, {
+      send,
+      onNumber: (number) => this.emit({ type: 'pairing', phase: 'number', number }),
+      onReceived: (payload) => this.installPairing(payload),
+      onDone: () => {
+        this.emit({ type: 'pairing', phase: 'done' });
+        // Kurz warten, damit nichts abgeschnitten wird, dann die Verbindung beenden
+        window.setTimeout(() => this.endPairing(), 500);
+      },
+      onFailed: () => {
+        this.emit({ type: 'pairing', phase: 'failed' });
+        this.endPairing();
+      },
+    });
+    await pairing.session.start();
+  }
+
+  async onPairMessage(sessionId: string, message: P2PMessage): Promise<void> {
+    const pairing = this.pairing;
+    if (!pairing || pairing.sessionId !== sessionId || !pairing.session) return;
+    await pairing.session.handle(message);
+  }
+
+  /**
+   * Neues Gerät: übernimmt Schlüssel und Adressbuch des vorhandenen Geräts.
+   * Danach muss die App neu starten, damit alle Verbindungen mit dem
+   * übernommenen Schlüssel aufgebaut werden.
+   */
+  private async installPairing(payload: PairingPayload): Promise<void> {
+    try {
+      // Bis zum Neustart nichts mehr mit dem bisherigen Schlüssel übertragen
+      this.frozen = true;
+      setMailbox(null);
+      await store.replaceWith(payload.snapshot, { asOwnDevice: true });
+      localStorage.setItem('p2p-keypair', JSON.stringify(payload.keyPair));
+      // Die Merker des Postfachs gehörten zum bisherigen Schlüssel
+      localStorage.removeItem('adressbuch.postfach');
+      this.emit({ type: 'pairing', phase: 'received' });
+    } catch (error) {
+      console.error('Koppeln fehlgeschlagen', error);
+      this.frozen = false;
+      this.emit({ type: 'pairing', phase: 'failed' });
+      throw error;
+    }
+  }
+
+  onOwnDevice(sessionId: string, state: OwnSyncState): void {
+    const link = this.links.get(sessionId);
+    if (!link) return;
+    link.own = true;
+    if (this.ownRoom) this.rejoinAttempts.delete(this.ownRoom);
+    if (link.roomCode) this.rejoinAttempts.delete(link.roomCode);
+    this.ownStates.set(sessionId, state);
+    this.emit({ type: 'own' });
+  }
+
+  /** Die anderen eigenen Geräte, die gerade verbunden sind */
+  getOwnDevices(): OwnDevices {
+    const states = Array.from(this.ownStates.values());
+    if (states.length === 0) return { devices: 0, state: null };
+    const state: OwnSyncState =
+      (['different', 'version', 'connecting'] as OwnSyncState[]).find((entry) => states.includes(entry)) ?? 'synced';
+    return { devices: states.length, state };
+  }
+
   // --- Verbindungsaufbau ---
 
   private handlePeerInRoom(remoteSessionId: string, roomCode: string): void {
@@ -395,13 +545,21 @@ export class P2PManager implements SyncHost {
     const wasLinked = !!link.connectionId;
     link.controller.destroy();
 
-    if (link.connectionId) {
-      // Hat derselbe Kontakt noch eine zweite Verbindung (z. B. zweites Fenster)?
-      const other = this.findLink(link.connectionId);
-      if (other) void store.setConnectionStatus(link.connectionId, 'online');
+    if (this.ownStates.delete(sessionId)) this.emit({ type: 'own' });
+    if (this.pairing?.sessionId === sessionId) {
+      // Die Verbindung zum Koppeln ist weg, bevor es fertig war
+      this.pairing.sessionId = undefined;
+      this.pairing.session = undefined;
+      if (!this.destroyed && !this.frozen) this.emit({ type: 'pairing', phase: 'failed' });
     }
 
     if (this.destroyed || !retry) return;
+
+    if (link.own) {
+      // Ein eigenes Gerät: im gemeinsamen Raum neu versuchen
+      if (this.ownRoom) this.scheduleRoomRejoin(this.ownRoom);
+      return;
+    }
 
     if (wasLinked && link.connectionId) {
       this.scheduleRejoin(link.connectionId);
@@ -410,13 +568,6 @@ export class P2PManager implements SyncHost {
       this.emit({ type: 'failed', duringInvite });
       if (link.roomCode) this.scheduleRoomRejoin(link.roomCode);
     }
-  }
-
-  private findLink(connectionId: string): Link | undefined {
-    for (const link of this.links.values()) {
-      if (link.connectionId === connectionId && link.controller.isReady()) return link;
-    }
-    return undefined;
   }
 
   /**
@@ -442,6 +593,8 @@ export class P2PManager implements SyncHost {
       const stillWanted =
         this.invite?.roomCode === roomCode ||
         this.recovery?.roomCode === roomCode ||
+        this.pairing?.roomCode === roomCode ||
+        this.ownRoom === roomCode ||
         Array.from(this.persistentRooms.entries()).some(
           ([connectionId, code]) =>
             code === roomCode && (!!store.getDoc().connections[connectionId] || this.isAcceptedIntro(connectionId))
@@ -456,10 +609,20 @@ export class P2PManager implements SyncHost {
   // --- Rückfragen des Abgleichs (SyncHost) ---
 
   async resolveContact(sessionId: string, connectionId: string, pubKey: string): Promise<ContactDecision> {
-    if (connectionId === this.localFingerprint) return 'reject'; // eigenes zweites Fenster
+    const recoveryLink = this.links.get(sessionId);
+
+    // Verbindung über den Code zum Koppeln: kein Kontakt, nur die Übergabe an genau ein Gerät
+    const pairing = this.pairing;
+    if (pairing && recoveryLink && recoveryLink.roomCode === pairing.roomCode) {
+      if (pairing.sessionId && pairing.sessionId !== sessionId) return 'reject';
+      pairing.sessionId = sessionId;
+      return 'pair';
+    }
+
+    // Derselbe Schlüssel: ein anderes eigenes Gerät (oder ein zweites Fenster)
+    if (connectionId === this.localFingerprint) return pubKey === this.localPubKey ? 'self' : 'reject';
 
     // Verbindung über den Code einer Wiederherstellung: kein Kontakt, nur die Übergabe
-    const recoveryLink = this.links.get(sessionId);
     if (this.recovery && recoveryLink && recoveryLink.roomCode === this.recovery.roomCode) return 'recovery';
 
     const existing = store.getDoc().connections[connectionId];
@@ -498,7 +661,15 @@ export class P2PManager implements SyncHost {
     this.emit({ type: 'linked', connectionId, isNew, viaInvite, ...(viaIntro ? { viaIntro } : {}) });
   }
 
-  onIncompatible(_sessionId: string, connectionId: string): void {
+  onIncompatible(sessionId: string, connectionId: string): void {
+    if (connectionId === this.localFingerprint) {
+      // Ein eigenes Gerät mit einer zu alten oder zu neuen App
+      const link = this.links.get(sessionId);
+      if (link) link.own = true;
+      this.ownStates.set(sessionId, 'version');
+      this.emit({ type: 'own' });
+      return;
+    }
     this.emit({ type: 'incompatible', connectionId });
   }
 
@@ -517,7 +688,14 @@ export class P2PManager implements SyncHost {
   }
 
   private syncAll(): void {
+    if (this.frozen) return;
     const connections = store.getDoc().connections;
+    // Kontakte, die ein anderes eigenes Gerät verbunden hat: deren Raum betreten
+    for (const connection of Object.values(connections)) {
+      if (connection.kind !== 'local' && !this.persistentRooms.has(connection.id)) {
+        void this.joinPersistentRoom(connection.id);
+      }
+    }
     for (const link of Array.from(this.links.values())) {
       if (!link.connectionId) continue;
       if (!connections[link.connectionId]) {
@@ -551,10 +729,14 @@ export class P2PManager implements SyncHost {
    * Methode gibt es für eine ausdrückliche Wiederholung.
    */
   async resyncConnection(connectionId: string): Promise<boolean> {
-    const link = this.findLink(connectionId);
-    if (!link) return false;
-    await link.controller.resync();
-    return true;
+    // Ein Kontakt kann mit mehreren Geräten verbunden sein
+    let sent = false;
+    for (const link of this.links.values()) {
+      if (link.connectionId !== connectionId || !link.controller.isReady()) continue;
+      await link.controller.resync();
+      sent = true;
+    }
+    return sent;
   }
 
   async resyncAll(): Promise<void> {
@@ -627,6 +809,9 @@ export class P2PManager implements SyncHost {
     this.introSessions.clear();
     this.invite = null;
     this.recovery = null;
+    this.pairing = null;
+    this.ownStates.clear();
+    resetPresence();
 
     if (this.signalingClient) {
       this.signalingClient.disconnect();

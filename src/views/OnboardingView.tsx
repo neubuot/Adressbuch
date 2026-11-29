@@ -71,6 +71,9 @@ export const OnboardingView: React.FC<{ invited: boolean; onDone: () => void }> 
           freigibst. Alles Weitere kannst du später eintragen.
         </p>
         <p>
+          <a href={href('koppeln')}>Ich nutze die App schon auf einem anderen Gerät und möchte dieses Gerät koppeln</a>
+        </p>
+        <p>
           <a href={href('mehr', 'sicherung')}>Ich habe schon ein Adressbuch und möchte eine Sicherung wiederherstellen</a>
         </p>
         <p>

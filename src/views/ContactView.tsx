@@ -6,6 +6,7 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { store } from '../store/automerge-store';
+import { isOnline } from '../store/presence';
 import { Page, Section, Avatar } from '../ui/Page';
 import { CardFacts } from '../ui/CardFacts';
 import { CardForm } from '../ui/CardForm';
@@ -110,7 +111,7 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
   const savePrivate = async (field: ContactPrivateField, value: string) => {
     if ((connection.private?.[field] ?? '') === value) return;
     await store.updateContactPrivate(connectionId, { [field]: value });
-    notify('Notiz gespeichert. Sie bleibt nur auf diesem Gerät.');
+    notify('Notiz gespeichert. Kontakte sehen sie nie.');
   };
 
   const saveLabel = async () => {
@@ -150,7 +151,7 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
 
   const remove = async () => {
     setDialog(null);
-    if (!isLocal && connection.status === 'online' && connection.allowedFields.length > 0) {
+    if (!isLocal && isOnline(connectionId) && connection.allowedFields.length > 0) {
       // Solange die Verbindung noch steht: Angaben beim Kontakt zurückziehen
       await store.setShare(connectionId, []);
       await new Promise((resolve) => setTimeout(resolve, 600));
@@ -393,7 +394,7 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
               onBlur={(event) => savePrivate('notes', event.target.value)}
             />
             <span className="field-hint">
-              Notizen und die Angaben darunter werden nie übertragen.
+              Notizen und die Angaben darunter gehen nie an Kontakte.
             </span>
           </div>
 
@@ -574,7 +575,7 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
         onCancel={() => setDialog(null)}
       >
         {isLocal ? (
-          <p>Der Eintrag und deine Notizen dazu werden von diesem Gerät gelöscht.</p>
+          <p>Der Eintrag und deine Notizen dazu werden aus deinem Adressbuch gelöscht.</p>
         ) : (
           <>
             <p>

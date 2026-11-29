@@ -158,7 +158,7 @@ export const BackupView: React.FC = () => {
   return (
     <Page
       title="Daten sichern"
-      lead="Dein Adressbuch liegt nur auf diesem Gerät. Eine Sicherung schützt dich, wenn das Gerät verloren geht oder die Browserdaten gelöscht werden."
+      lead="Dein Adressbuch liegt nur auf deinen eigenen Geräten. Eine Sicherung schützt dich, wenn ein Gerät verloren geht oder die Browserdaten gelöscht werden."
       back={{ href: href('mehr'), label: 'Mehr' }}
     >
       <p className="small">

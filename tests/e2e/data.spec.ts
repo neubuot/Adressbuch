@@ -310,7 +310,7 @@ test('Verschlüsselte Sicherung lässt sich auf einem anderen Gerät wiederherst
   await first.page.getByRole('button', { name: 'Kontakt übernehmen' }).click();
 
   // Hinweis, dass die Daten nur auf diesem Gerät liegen
-  await expect(first.page.getByText('Deine Daten liegen nur auf diesem Gerät')).toBeVisible();
+  await expect(first.page.getByText('Deine Daten liegen nur auf deinen eigenen Geräten')).toBeVisible();
   await first.page.getByRole('link', { name: 'Jetzt sichern' }).click();
 
   await first.page.getByLabel('Passwort für die Sicherung').fill('kurz');
@@ -327,7 +327,7 @@ test('Verschlüsselte Sicherung lässt sich auf einem anderen Gerät wiederherst
   expect(content).not.toContain('Mustermann'); // verschlüsselt
   expect(content).not.toContain('Herbst');
   await first.page.goto('/#/');
-  await expect(first.page.getByText('Deine Daten liegen nur auf diesem Gerät')).toBeHidden();
+  await expect(first.page.getByText('Deine Daten liegen nur auf deinen eigenen Geräten')).toBeHidden();
 
   // Zweites, leeres Gerät: direkt vom Einstieg aus wiederherstellen
   const second = await openApp(browser);

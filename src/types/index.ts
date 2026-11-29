@@ -8,7 +8,7 @@
  * wird nichts übertragen, damit kein Gerät Daten des anderen beschädigt.
  */
 export const SCHEMA_VERSION = '2.2.0';
-export const APP_VERSION = '0.6.0';
+export const APP_VERSION = '0.7.0';
 
 export function schemaMajor(version: string | undefined): number {
   const major = parseInt((version || '1').split('.')[0], 10);
@@ -103,7 +103,7 @@ export type RemoteCard = Partial<Record<AddressCardField, string>>;
 
 /**
  * Private Angaben, die ich mir zu einem Kontakt mache.
- * Sie bleiben auf diesem Gerät und werden nie übertragen.
+ * Sie bleiben auf den eigenen Geräten und gehen nie an Kontakte.
  */
 export interface ContactPrivate {
   notes: string;
@@ -220,7 +220,20 @@ export interface Connection {
   storeRemoteCard: boolean;
   createdAt?: string;
   lastSyncAt?: string;
-  status: 'online' | 'offline' | 'syncing';
+  /**
+   * Zeitpunkt der letzten Änderung an der Freigabe für diesen Kontakt.
+   * Zusammen mit dem Stand der eigenen Karte ergibt er den Zeitstempel, den
+   * der Kontakt mit jeder Übertragung erhält (ab App 0.7).
+   */
+  shareAt?: string;
+  /** Zeitstempel des Stands, den der Kontakt zuletzt übertragen hat (Millisekunden) */
+  remoteAt?: number;
+  /**
+   * @deprecated Der Verbindungszustand gehört dem einzelnen Gerät und steht
+   * seit App 0.7 nicht mehr im Adressbuch (siehe store/presence). Das Feld
+   * kommt nur noch in älteren Ständen vor.
+   */
+  status?: 'online' | 'offline' | 'syncing';
   /** true, wenn das Gerät des Kontakts eine nicht passende App-Version nutzt */
   incompatible?: boolean;
   remoteCard?: RemoteCard;
@@ -358,6 +371,12 @@ export interface PatchMessage {
   /** Befristete Freigabe: Ab diesem Zeitpunkt gelten nur noch die Felder in `keep` */
   until?: string;
   keep?: string[];
+  /**
+   * Zeitstempel des Stands (Millisekunden). Ein älterer Stand überschreibt
+   * keinen neueren, etwa wenn ein zweites Gerät derselben Person noch nicht
+   * abgeglichen ist.
+   */
+  at?: number;
 }
 
 export interface AckMessage {
@@ -415,7 +434,34 @@ export interface VaultDropMessage {
   type: 'VAULT_DROP' | 'VAULT_DROPPED';
 }
 
+/** Abgleich zwischen den eigenen Geräten: "Dieses Adressbuch habe ich" */
+export interface OwnStateMessage {
+  type: 'OWN_STATE';
+  /** Kennung der eigenen Karte; sie ist auf allen gekoppelten Geräten gleich */
+  cardId: string;
+  schemaVersion: string;
+}
+
+/** Ein Stück einer Abgleich-Nachricht zwischen den eigenen Geräten */
+export interface OwnSyncMessage {
+  type: 'OWN_SYNC';
+  seq: number;
+  total: number;
+  data: string;
+}
+
+/** Koppeln eines weiteren eigenen Geräts (siehe own/pairing) */
+export type PairMessage =
+  | { type: 'PAIR_COMMIT'; commit: string }
+  | { type: 'PAIR_KEY'; key: string }
+  | { type: 'PAIR_REVEAL'; key: string; nonce: string }
+  | { type: 'PAIR_DATA'; seq: number; total: number; data: string }
+  | { type: 'PAIR_DONE' };
+
 export type P2PMessage =
+  | OwnStateMessage
+  | OwnSyncMessage
+  | PairMessage
   | VaultCheckMessage
   | VaultStateMessage
   | VaultPutMessage

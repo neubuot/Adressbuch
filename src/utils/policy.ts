@@ -67,6 +67,32 @@ export function activeLimit(
   return { until: connection.shareUntil, keep: [...(connection.fieldsAfter ?? [])].sort() };
 }
 
+function timeOf(iso: string | undefined): number {
+  const time = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(time) ? time : 0;
+}
+
+/**
+ * Zeitstempel dessen, was ein Kontakt gerade von mir sehen darf: die jüngste
+ * Änderung an der eigenen Karte oder an der Freigabe für diesen Kontakt.
+ * Der Kontakt übernimmt keinen Stand, der älter ist als der, den er schon
+ * hat. Das zählt, sobald zwei eigene Geräte unterschiedlich weit sind.
+ */
+export function shareStamp(
+  card: Pick<AddressCard, 'updatedAt'>,
+  connection: Pick<Connection, 'shareAt' | 'createdAt' | 'shareUntil'>,
+  now: number = Date.now()
+): number {
+  const expired = isPast(connection.shareUntil, now) ? timeOf(connection.shareUntil) : 0;
+  return Math.max(timeOf(card.updatedAt), timeOf(connection.shareAt), timeOf(connection.createdAt), expired);
+}
+
+/** Lässt einen empfangenen Zeitstempel nicht weiter als fünf Minuten in der Zukunft liegen */
+export function sanitizeStamp(at: unknown, now: number = Date.now()): number | undefined {
+  if (typeof at !== 'number' || !Number.isFinite(at) || at <= 0) return undefined;
+  return Math.min(Math.floor(at), now + 5 * 60 * 1000);
+}
+
 /**
  * Prüft eine empfangene Befristung. Gibt null zurück, wenn keine oder eine
  * unbrauchbare Angabe vorliegt.

@@ -15,7 +15,7 @@
 
 import type { PeerConnection } from './peer-connection';
 import { store } from '../store/automerge-store';
-import { activeLimit, effectiveFields, projectFields, sanitizeLimit, shareState } from '../utils/policy';
+import { activeLimit, effectiveFields, projectFields, sanitizeLimit, shareStamp, shareState } from '../utils/policy';
 import { stableHash } from '../utils/hash';
 import { createFingerprint, createNonce, signText, verifyText } from '../utils/crypto';
 import { APP_VERSION, SCHEMA_VERSION, isSchemaCompatible, type P2PMessage } from '../types';
@@ -24,8 +24,14 @@ import type { VaultPutMessage } from '../types';
 import { deleteCustody, getCustody, putCustody, type VaultPiece } from '../trust/custody';
 import { MAX_VAULT_CHARS, sealVault } from '../trust/vault';
 import { splitText, TextAssembler } from '../trust/chunks';
+import { enterPresence, leavePresence } from '../store/presence';
+import { OwnSync, type OwnSyncState } from '../own/own-sync';
 
-export type ContactDecision = 'known' | 'new' | 'reject' | 'recovery';
+/**
+ * `self`: Die Gegenseite ist ein anderes eigenes Gerät (derselbe Schlüssel).
+ * `pair`: Die Verbindung dient dem Koppeln eines weiteren eigenen Geräts.
+ */
+export type ContactDecision = 'known' | 'new' | 'reject' | 'recovery' | 'self' | 'pair';
 
 export interface SyncHost {
   localPubKey: string;
@@ -49,6 +55,11 @@ export interface SyncHost {
   onRecoveryPiece(sessionId: string, piece: VaultPiece, from: string): Promise<boolean>;
   /** Die Gegenseite hat den übergebenen Teil bestätigt */
   onRecoveryDelivered(sessionId: string): void;
+  /** Die Gegenseite ist ein anderes eigenes Gerät; `state` meldet den Abgleich */
+  onOwnDevice(sessionId: string, state: OwnSyncState): void;
+  /** Die Verbindung zum Koppeln steht; über `send` läuft der weitere Ablauf */
+  onPairLinked(sessionId: string, send: (message: P2PMessage) => void): Promise<void>;
+  onPairMessage(sessionId: string, message: P2PMessage): Promise<void>;
 }
 
 /** Wie alt ein hinterlegter Tresor höchstens sein darf, bevor er erneuert wird */
@@ -73,6 +84,10 @@ export class SyncController {
   private sentIntros = new Set<string>();
   /** true: Diese Verbindung dient nur einer Wiederherstellung über Vertraute */
   private recoveryMode = false;
+  /** true: Diese Verbindung dient nur dem Koppeln eines eigenen Geräts */
+  private pairMode = false;
+  /** Abgleich mit einem anderen eigenen Gerät, wenn die Gegenseite eines ist */
+  private ownSync: OwnSync | null = null;
   private vaultAsked: string | null = null;
   private vaultDropSent = false;
   private depositing = false;
@@ -118,7 +133,7 @@ export class SyncController {
         await this.handleStateHash(message.hash);
         break;
       case 'PATCH':
-        await this.handlePatch(message.schemaVersion, message.fields, message.until, message.keep);
+        await this.handlePatch(message.schemaVersion, message.fields, message.until, message.keep, message.at);
         break;
       case 'ACK':
         await this.handleAck();
@@ -154,6 +169,17 @@ export class SyncController {
       case 'VAULT_DROPPED':
         if (this.ready && this.connectionId) await store.markDropDelivered(this.connectionId);
         break;
+      case 'OWN_STATE':
+      case 'OWN_SYNC':
+        if (this.ownSync) await this.ownSync.handle(message);
+        break;
+      case 'PAIR_COMMIT':
+      case 'PAIR_KEY':
+      case 'PAIR_REVEAL':
+      case 'PAIR_DATA':
+      case 'PAIR_DONE':
+        if (this.pairMode) await this.host.onPairMessage(this.sessionId, message);
+        break;
       case 'INTRO_ACK':
         if (this.ready && this.connectionId && typeof message.id === 'string') {
           await store.markIntroDelivered(message.id, this.connectionId);
@@ -177,7 +203,7 @@ export class SyncController {
       this.incompatible = true;
       this.connectionId = connectionId;
       if (store.getDoc().connections[connectionId]) {
-        await store.updateConnection(connectionId, { incompatible: true, status: 'offline' });
+        await store.updateConnection(connectionId, { incompatible: true });
       }
       this.host.onIncompatible(this.sessionId, connectionId);
       return;
@@ -224,15 +250,34 @@ export class SyncController {
       await this.host.onRecoveryLinked(this.sessionId);
       return;
     }
+    if (decision === 'pair') {
+      // Kein Kontakt, kein Abgleich: nur das Koppeln
+      this.pairMode = true;
+      await this.host.onPairLinked(this.sessionId, (message) => {
+        if (!this.destroyed) this.peerConnection.send(message);
+      });
+      return;
+    }
+    if (decision === 'self') {
+      // Ein anderes eigenes Gerät: das ganze Adressbuch abgleichen
+      this.ownSync = new OwnSync(
+        (message) => {
+          if (!this.destroyed) this.peerConnection.send(message);
+        },
+        (state) => this.host.onOwnDevice(this.sessionId, state)
+      );
+      this.host.onOwnDevice(this.sessionId, 'connecting');
+      this.ownSync.start();
+      return;
+    }
 
     this.connectionId = connectionId;
     const connection = store.getDoc().connections[connectionId];
     if (connection?.incompatible) {
       await store.updateConnection(connectionId, { incompatible: undefined });
     }
-    await store.setConnectionStatus(connectionId, 'online');
-
     this.ready = true;
+    enterPresence(connectionId);
     this.host.onLinked(this.sessionId, connectionId, decision === 'new');
     this.sendStateHash();
     this.sendIntros();
@@ -418,13 +463,15 @@ export class SyncController {
     const connection = this.getConnection();
     if (!this.ready || !connection) return;
 
-    const fields = projectFields(store.getDoc().myCard, effectiveFields(connection));
+    const card = store.getDoc().myCard;
+    const fields = projectFields(card, effectiveFields(connection));
     const limit = activeLimit(connection);
     this.lastSentHash = stableHash(shareState(fields, limit));
     this.peerConnection.send({
       type: 'PATCH',
       schemaVersion: SCHEMA_VERSION,
       fields,
+      at: shareStamp(card, connection),
       ...(limit ? { until: limit.until, keep: limit.keep } : {}),
     });
   }
@@ -435,14 +482,20 @@ export class SyncController {
     return stableHash(shareState(fields, activeLimit(connection)));
   }
 
-  private async handlePatch(schemaVersion: unknown, fields: unknown, until?: unknown, keep?: unknown): Promise<void> {
+  private async handlePatch(
+    schemaVersion: unknown,
+    fields: unknown,
+    until?: unknown,
+    keep?: unknown,
+    at?: unknown
+  ): Promise<void> {
     if (!this.ready || !this.connectionId) return;
     if (!isSchemaCompatible(typeof schemaVersion === 'string' ? schemaVersion : undefined)) return;
     const connection = this.getConnection();
     if (!connection) return;
 
     if (connection.storeRemoteCard) {
-      await store.applyRemoteCard(this.connectionId, fields, sanitizeLimit(until, keep));
+      await store.applyRemoteCard(this.connectionId, fields, sanitizeLimit(until, keep), at);
     }
     this.peerConnection.send({ type: 'ACK' });
   }
@@ -484,6 +537,11 @@ export class SyncController {
     return this.ready;
   }
 
+  /** Zustand des Abgleichs, wenn die Gegenseite ein eigenes Gerät ist, sonst null */
+  getOwnState(): OwnSyncState | null {
+    return this.ownSync ? this.ownSync.getState() : null;
+  }
+
   /**
    * Beendet den Abgleich und markiert den Kontakt als nicht verbunden
    */
@@ -492,9 +550,9 @@ export class SyncController {
     this.destroyed = true;
     const wasReady = this.ready;
     this.ready = false;
-    if (wasReady && this.connectionId) {
-      void store.setConnectionStatus(this.connectionId, 'offline');
-    }
+    if (wasReady && this.connectionId) leavePresence(this.connectionId);
+    this.ownSync?.stop();
+    this.ownSync = null;
     this.peerConnection.destroy();
   }
 }

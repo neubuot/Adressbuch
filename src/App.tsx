@@ -31,6 +31,8 @@ const IntroAcceptView = lazy(() => import('./views/IntroViews').then((m) => ({ d
 const TrustView = lazy(() => import('./views/TrustViews').then((m) => ({ default: m.TrustView })));
 const HelpRecoverView = lazy(() => import('./views/TrustViews').then((m) => ({ default: m.HelpRecoverView })));
 const RecoverView = lazy(() => import('./views/TrustViews').then((m) => ({ default: m.RecoverView })));
+const DevicesView = lazy(() => import('./views/DeviceViews').then((m) => ({ default: m.DevicesView })));
+const PairView = lazy(() => import('./views/DeviceViews').then((m) => ({ default: m.PairView })));
 const NetCheckView = lazy(() => import('./views/NetCheckView').then((m) => ({ default: m.NetCheckView })));
 
 function buildAppTitle(firstName: string | undefined, lastName: string | undefined): string {
@@ -91,6 +93,7 @@ function renderView(route: string[]): React.ReactNode {
       if (second === 'quellen') return <SourcesView />;
       if (second === 'verbindung') return <NetCheckView />;
       if (second === 'vertraute') return <TrustView />;
+      if (second === 'geraete') return <DevicesView />;
       return <MoreView />;
     default:
       return (
@@ -172,6 +175,17 @@ function AppContent() {
     !appState.myCard.lastName &&
     Object.keys(appState.connections).length === 0;
   const restoring = route[0] === 'mehr' && route[1] === 'sicherung';
+  if (route[0] === 'koppeln') {
+    // Koppeln mit einem anderen eigenen Gerät: ohne Navigation, denn das
+    // Adressbuch dieses Geräts wird dabei ersetzt
+    return (
+      <main className="shell-main" id="inhalt">
+        <Suspense fallback={<p className="muted">Wird geladen …</p>}>
+          <PairView />
+        </Suspense>
+      </main>
+    );
+  }
   if (isEmpty && !onboarded && route[0] === 'wiederherstellen') {
     // Wiederherstellung über Vertraute: ohne Navigation, es gibt noch kein Adressbuch
     return (

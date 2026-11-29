@@ -4,6 +4,7 @@
  */
 
 import type { Connection, RemoteCard } from '../types';
+import { isOnline } from '../store/presence';
 
 export function displayNameOfCard(card: RemoteCard | undefined | null): string {
   if (!card) return '';
@@ -64,7 +65,7 @@ export function initialsOf(name: string): string {
   return (first + last).toLocaleUpperCase('de');
 }
 
-export type ContactStateKind = 'current' | 'waiting' | 'local' | 'incompatible' | 'updating';
+export type ContactStateKind = 'current' | 'waiting' | 'local' | 'incompatible';
 
 export interface ContactState {
   kind: ContactStateKind;
@@ -75,7 +76,7 @@ export interface ContactState {
 /**
  * Zustand eines Kontakts in Alltagssprache
  */
-export function contactState(connection: Connection): ContactState {
+export function contactState(connection: Connection, online: boolean = isOnline(connection.id)): ContactState {
   if (connection.kind === 'local') {
     return {
       kind: 'local',
@@ -91,10 +92,7 @@ export function contactState(connection: Connection): ContactState {
         'Eines eurer Geräte nutzt eine ältere Version dieser App. Bitte öffnet beide die App neu, damit sie sich aktualisiert. Bis dahin wird nichts übertragen.',
     };
   }
-  if (connection.status === 'syncing') {
-    return { kind: 'updating', label: 'Wird aktualisiert', detail: 'Die Angaben werden gerade abgeglichen.' };
-  }
-  if (connection.status === 'online') {
+  if (online) {
     return { kind: 'current', label: 'Aktuell', detail: 'Ihr seid gerade verbunden. Änderungen kommen sofort an.' };
   }
   return {

@@ -81,10 +81,10 @@ describe('Kontakt', () => {
   });
 
   it('beschreibt den Zustand in Alltagssprache', () => {
-    expect(contactState(contact('a', { status: 'online' })).label).toBe('Aktuell');
-    expect(contactState(contact('a', { status: 'offline' })).label).toBe('Wartet auf Verbindung');
+    expect(contactState(contact('a', {}), true).label).toBe('Aktuell');
+    expect(contactState(contact('a', {}), false).label).toBe('Wartet auf Verbindung');
     expect(contactState(contact('a', { kind: 'local' })).label).toBe('Nicht verbunden');
-    expect(contactState(contact('a', { incompatible: true, status: 'online' })).kind).toBe('incompatible');
+    expect(contactState(contact('a', { incompatible: true }), true).kind).toBe('incompatible');
   });
 
   it('berechnet Geburtstage', () => {
