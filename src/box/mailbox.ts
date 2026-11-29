@@ -14,7 +14,7 @@
  */
 
 import { store } from '../store/automerge-store';
-import { activeLimit, effectiveFields, projectFields, sanitizeLimit, shareState } from '../utils/policy';
+import { activeLimit, effectiveFields, projectFields, sanitizeLimit, shareStamp, shareState } from '../utils/policy';
 import { stableHash } from '../utils/hash';
 import { SCHEMA_VERSION, isSchemaCompatible, type Connection } from '../types';
 import { deriveChannels, importBoxPrivateKey, openBox, sealBox, type BoxChannels } from './seal';
@@ -228,6 +228,7 @@ export class Mailbox {
         n,
         schemaVersion: SCHEMA_VERSION,
         fields,
+        at: shareStamp(doc.myCard, connection),
         ...(limit ? { until: limit.until, keep: limit.keep } : {}),
       });
       pending.push({ id: connection.id, slot: channels.outbound.slot, data, hash, n });
@@ -280,7 +281,7 @@ export class Mailbox {
     const connection = store.getDoc().connections[connectionId];
     if (!connection) return;
     if (connection.storeRemoteCard) {
-      await store.applyRemoteCard(connectionId, content.fields, sanitizeLimit(content.until, content.keep));
+      await store.applyRemoteCard(connectionId, content.fields, sanitizeLimit(content.until, content.keep), content.at);
     }
     this.state[connectionId] = { ...entry, inV: v, inN: n };
   }

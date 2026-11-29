@@ -84,7 +84,7 @@ export const SourcesView: React.FC = () => {
         onConfirm={confirmUndo}
         onCancel={() => setUndo(null)}
       >
-        <p>Alle Angaben aus dieser Quelle werden von diesem Gerät entfernt.</p>
+        <p>Alle Angaben aus dieser Quelle werden aus deinem Adressbuch entfernt.</p>
         <p>
           <strong>{preview.removed === 1 ? '1 Eintrag' : `${preview.removed} Einträge`}</strong> stammen nur aus dieser
           Quelle und werden samt deinen Notizen dazu gelöscht.{' '}

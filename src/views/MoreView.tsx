@@ -67,6 +67,15 @@ export const MoreView: React.FC = () => {
           </a>
         </li>
         <li>
+          <a className="row" href={href('mehr', 'geraete')}>
+            <span className="row-main">
+              <span className="row-title">Meine Geräte</span>
+              <span className="row-sub">Dasselbe Adressbuch auf Handy und Rechner</span>
+            </span>
+            <span className="row-arrow" aria-hidden="true" />
+          </a>
+        </li>
+        <li>
           <a className="row" href={href('mehr', 'import')}>
             <span className="row-main">
               <span className="row-title">Vorhandene Kontakte übernehmen</span>
@@ -185,7 +194,7 @@ export const MoreView: React.FC = () => {
       <Section title="So funktioniert es">
         <div className="stack small">
           <p>
-            Dein Adressbuch liegt nur auf diesem Gerät. Es gibt kein Konto. Jeder pflegt seine
+            Dein Adressbuch liegt nur auf deinen eigenen Geräten. Es gibt kein Konto. Jeder pflegt seine
             eigene Karte und legt für jeden Kontakt fest, was dieser sehen darf.
           </p>
           <p>

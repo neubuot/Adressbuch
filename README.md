@@ -2,7 +2,7 @@
 
 [![Doichain Seal](https://doi-api.sendlabs.de/seal/github/neubuot/Adressbuch/seal.svg)](https://doi-api.sendlabs.de/seal/github/neubuot/Adressbuch)
 
-Ein Adressbuch, das sich selbst aktuell hält – ohne Konto. Dein Adressbuch liegt nur auf deinem Gerät.
+Ein Adressbuch, das sich selbst aktuell hält – ohne Konto. Dein Adressbuch liegt nur auf deinen eigenen Geräten.
 
 Jeder pflegt nur seine **eigene Karte** und legt für jeden Kontakt einzeln fest, was dieser
 davon sehen darf. Ändert jemand seine Nummer oder Adresse, steht sie bei allen verbundenen
@@ -97,8 +97,8 @@ miteinander verbunden, ohne Code und ohne sich zu treffen.
 
 ### 5. Daten sichern
 
-**Dein Adressbuch liegt nur auf deinem Gerät.** Geht das Gerät verloren oder löschst du die
-Browserdaten, ist es weg. Deshalb:
+**Dein Adressbuch liegt nur auf deinen eigenen Geräten.** Nutzt du nur eines und geht es
+verloren oder löschst du die Browserdaten, ist es weg. Deshalb:
 
 1. **Mehr → Daten sichern und wiederherstellen.**
 2. Ein Passwort wählen (mindestens 8 Zeichen), wiederholen, **Sicherung speichern**.
@@ -109,7 +109,8 @@ Die Datei ist mit deinem Passwort verschlüsselt. **Ohne das Passwort lässt sie
 
 **Wiederherstellen** (z. B. auf einem neuen Gerät): App öffnen, beim Einstieg auf „Ich habe
 schon ein Adressbuch …" tippen, Datei auswählen, Passwort eingeben. Deine Kontakte verbinden
-sich danach von selbst wieder. Nutze eine Sicherung immer nur auf einem Gerät zur selben Zeit.
+sich danach von selbst wieder. Willst du dasselbe Adressbuch auf zwei Geräten zugleich
+nutzen, kopple das zweite Gerät (siehe „Mehrere eigene Geräte").
 
 ### Wiederherstellung über Vertraute
 
@@ -132,6 +133,28 @@ Deine Kontakte verbinden sich danach von selbst wieder mit dir.
 
 **Du bist Vertrauensperson?** Gib deinen Teil nur weiter, wenn du sicher bist, dass wirklich
 die richtige Person danach fragt. Ruf an oder sprich persönlich.
+
+### Mehrere eigene Geräte
+
+Dasselbe Adressbuch auf Handy und Rechner:
+
+1. Auf dem **neuen** Gerät die App öffnen und beim ersten Start **Ich nutze die App schon auf
+   einem anderen Gerät …** wählen. Das Gerät zeigt einen Code.
+2. Auf dem **bisherigen** Gerät **Mehr → Meine Geräte** öffnen, den Code eingeben und
+   **Verbinden** wählen.
+3. Beide Geräte zeigen eine sechsstellige **Prüfzahl**. Stimmen die Zahlen überein, auf dem
+   bisherigen Gerät bestätigen. Stimmen sie nicht überein: abbrechen.
+4. Das neue Gerät übernimmt Adressbuch und Schlüssel und startet neu.
+
+Danach gleichen sich die Geräte von selbst ab, sobald die App auf beiden geöffnet ist. Deine
+Kontakte müssen nichts tun.
+
+- Der Abgleich läuft direkt von Gerät zu Gerät. Auf dem Server liegt dafür nichts. Ist ein
+  Gerät aus, holt es beim nächsten gemeinsamen Öffnen alles nach.
+- Alle deine Geräte haben denselben Schlüssel. Ein einzelnes Gerät lässt sich deshalb nicht
+  aussperren.
+- Was du für andere als Vertrauensperson aufbewahrst, liegt je Gerät. Ein neu gekoppeltes
+  Gerät erhält seinen Teil, sobald es mit der betreffenden Person verbunden ist.
 
 ### Vorhandene Kontakte übernehmen
 
@@ -201,10 +224,11 @@ Unter **Mehr → Über diese App** stehen die Version, der Stand und das Datum, 
 | **Geburtstage, lange nicht gesprochen** | Dezente Übersicht unter **Aktuelles** |
 | **Widerruf** | Freigabe jederzeit zurücknehmen, mit klarer Aussage, was das bewirkt |
 | **Vorlagen für die Freigabe** | „Nur Name und Telefon", „Privat", „Beruflich", „Alles" oder eigene Auswahl |
-| **Private Notizen** | Notizen, „zuletzt gesprochen", Herkunft der Daten, Einwilligung – bleiben auf dem Gerät |
+| **Private Notizen** | Notizen, „zuletzt gesprochen", Herkunft der Daten, Einwilligung – gehen nie an Kontakte |
 | **Tags** | Kontakte ordnen und filtern |
 | **Export** | CSV, vCard oder JSON; Reihenfolge wählbar, Auswahl nach Tags |
 | **Sicherung** | Verschlüsselt, mit Wiederherstellung auf einem anderen Gerät |
+| **Mehrere eigene Geräte** | Dasselbe Adressbuch auf Handy und Rechner, Abgleich direkt von Gerät zu Gerät |
 | **App** | Installierbar, offline nutzbar, helles und dunkles Farbschema |
 
 ---
@@ -449,7 +473,10 @@ bestätigt sind, stehen in `AppState.notDuplicates`.
 
 Übertragen werden ausschließlich die für diesen Kontakt freigegebenen, ausgefüllten Felder.
 Ist die Freigabe befristet, nennt `PATCH` zusätzlich das Ende (`until`) und die Felder, die
-danach bleiben (`keep`). Beide Seiten setzen die Frist selbst um.
+danach bleiben (`keep`). Beide Seiten setzen die Frist selbst um. `PATCH` nennt außerdem einen
+Zeitstempel (`at`): die jüngste Änderung an Karte oder Freigabe. Ein Stand, der älter ist als
+der schon vorhandene, wird nicht übernommen. Das zählt, wenn zwei Geräte derselben Person
+unterschiedlich weit sind.
 
 Über eine bestehende Verbindung laufen außerdem Vorstellungen: `INTRO` nennt Namen und
 öffentlichen Schlüssel einer dritten Person, `INTRO_ACK` bestätigt den Empfang. Haben beide
@@ -461,6 +488,20 @@ Für die Wiederherstellung über Vertraute fragt `VAULT_CHECK` nach dem aufbewah
 (`VAULT_ACK`), `VAULT_DROP` bittet um Löschung (`VAULT_DROPPED`). Bei einer Wiederherstellung
 verbinden sich das neue Gerät und ein Vertrauter über einen Code. Dabei entsteht kein
 Kontakt, es wird nur der Teil übergeben (`RECOVER_PUT`, `RECOVER_ACK`).
+
+**Eigene Geräte** haben denselben Schlüssel. Weist sich die Gegenseite mit dem eigenen
+Schlüssel aus, ist sie kein Kontakt, sondern ein anderes eigenes Gerät. `OWN_STATE` nennt die
+Kennung der eigenen Karte und die Schemaversion. Stimmen beide überein, gleichen die Geräte
+das ganze Adressbuch ab (`OWN_SYNC`, das Abgleichsprotokoll von Automerge, in Stücken). Die
+Geräte finden sich in einem Raum, der sich aus dem privaten Schlüssel ergibt.
+
+**Koppeln** läuft über einen Code und eine eigene Verbindung: `PAIR_COMMIT` (das vorhandene
+Gerät legt sich auf einen Einmalschlüssel fest), `PAIR_KEY` (Einmalschlüssel des neuen
+Geräts), `PAIR_REVEAL` (Einmalschlüssel des vorhandenen Geräts). Beide zeigen eine Prüfzahl
+aus beiden Schlüsseln. Erst nach der Bestätigung folgt `PAIR_DATA` mit Schlüssel und
+Adressbuch, verschlüsselt mit einem Schlüssel aus beiden Einmalschlüsseln, und `PAIR_DONE`.
+
+Wer gerade verbunden ist, steht nicht im Adressbuch. Das weiß nur das einzelne Gerät.
 
 ---
 
@@ -491,8 +532,17 @@ Kontakt, es wird nur der Teil übergeben (`RECOVER_PUT`, `RECOVER_ACK`).
   geprüft.
 - **Nur Karten gehen über das Postfach.** Verbinden, Vorstellen und das Hinterlegen bei
   Vertrauten brauchen weiterhin beide Geräte gleichzeitig.
-- **Ein Gerät pro Adressbuch.** Dasselbe Adressbuch auf mehreren eigenen Geräten zu führen,
-  wird (noch) nicht unterstützt.
+- **Mehrere eigene Geräte:** Beim Koppeln gehen der private Geräteschlüssel und das ganze
+  Adressbuch auf das neue Gerät. Die Übergabe ist mit einem Schlüssel aus zwei
+  Einmalschlüsseln verschlüsselt (ECDH über P-256, HKDF, AES-256-GCM). Die Prüfzahl auf beiden
+  Geräten schützt davor, dass sich jemand dazwischenschaltet, auch der Vermittlungsdienst.
+  Sie schützt nur, wenn du die Zahlen wirklich vergleichst. Alle Geräte teilen denselben
+  Schlüssel: Ein verlorenes Gerät lässt sich nicht einzeln aussperren. Der Abgleich läuft
+  nur direkt, also wenn beide Geräte die App geöffnet haben. Bis dahin sehen Kontakte den
+  Stand mit dem jüngeren Zeitstempel. Dafür müssen die Uhren deiner Geräte ungefähr stimmen.
+  Spielst du auf einem Gerät eine alte Sicherung ein, während ein anderes Gerät den neueren
+  Stand noch hat, kommen die neueren Änderungen beim nächsten Abgleich zurück. Die Umsetzung
+  ist von niemandem außer dem Autor geprüft.
 - Die Daten liegen unverschlüsselt in der Datenbank des Browsers. Wer Zugriff auf das
   entsperrte Gerät hat, kann sie lesen. Die Sicherungsdatei ist verschlüsselt.
 - Wer einen Einladungscode abfängt, solange die Einladung offen ist, könnte sich an Stelle

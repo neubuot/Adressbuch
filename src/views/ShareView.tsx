@@ -7,6 +7,7 @@
 import { useState } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { store } from '../store/automerge-store';
+import { isOnline } from '../store/presence';
 import { Page, Section } from '../ui/Page';
 import { SharePicker } from '../ui/SharePicker';
 import { CardFacts } from '../ui/CardFacts';
@@ -80,7 +81,7 @@ export const ShareView: React.FC<{ connectionId: string }> = ({ connectionId }) 
     setSaving(false);
     const until = limit ? ` Die Freigabe endet am ${formatDate(limit.until)}.` : '';
     notify(
-      (connection.status === 'online'
+      (isOnline(connectionId)
         ? `Gespeichert. ${name} sieht die Änderung sofort.`
         : `Gespeichert. ${name} sieht die Änderung, sobald ihr beide die App geöffnet habt.`) + until
     );

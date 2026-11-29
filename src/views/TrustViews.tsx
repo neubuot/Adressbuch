@@ -16,30 +16,13 @@ import { Page, Section, Avatar } from '../ui/Page';
 import { ConfirmDialog } from '../ui/Dialog';
 import { href } from '../router';
 import { contactName, contactSortKey, formatDateTime } from '../model/contact';
-import { getP2PManager, type P2PManager } from '../p2p/p2p-manager';
+import { useManager } from '../context/useManager';
 import { formatConnectionCode, normalizeConnectionCode } from '../utils/crypto';
 import { clearRecovery, listRecovery, newestVault, recoveryProgress, type RecoveryRecord } from '../trust/custody';
 import { MAX_TRUSTED, MIN_TRUSTED, openVault, VaultError } from '../trust/vault';
 
 const KEYPAIR_KEY = 'p2p-keypair';
 const RECOVERY_CODE_KEY = 'adressbuch.recoveryCode';
-
-/** Der Verbindungsdienst steht kurz nach dem Start noch nicht bereit */
-function useManager(): P2PManager | null {
-  const [manager, setManager] = useState<P2PManager | null>(() => getP2PManager());
-  useEffect(() => {
-    if (manager) return;
-    const timer = window.setInterval(() => {
-      const current = getP2PManager();
-      if (current) {
-        setManager(current);
-        clearInterval(timer);
-      }
-    }, 200);
-    return () => clearInterval(timer);
-  }, [manager]);
-  return manager;
-}
 
 function readStored(key: string): string {
   try {

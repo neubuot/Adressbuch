@@ -9,6 +9,7 @@ import type { SignalingStatus } from '../p2p/signaling';
 import type { AppState } from '../types';
 import { getSignalingUrl, getBoxUrl } from '../config';
 import { contactName } from '../model/contact';
+import { onPresence } from '../store/presence';
 
 interface AppContextValue {
   appState: AppState;
@@ -20,6 +21,11 @@ interface AppContextValue {
   serviceStatus: SignalingStatus;
   /** Zeigt eine kurze Rückmeldung an */
   notify: (message: string) => void;
+  /**
+   * Ändert sich, sobald ein Kontakt verbunden oder getrennt wird. Wer gerade
+   * verbunden ist, steht in store/presence, nicht im Adressbuch.
+   */
+  presence: number;
 }
 
 const AppContext = createContext<AppContextValue | null>(null);
@@ -37,6 +43,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [isLoaded, setIsLoaded] = useState(false);
   const [block, setBlock] = useState<StoreBlock>(null);
   const [serviceStatus, setServiceStatus] = useState<SignalingStatus>('connecting');
+  const [presence, setPresence] = useState(0);
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
   const toastTimer = useRef<number | null>(null);
   const showToastRef = useRef<(message: string) => void>(() => undefined);
@@ -49,6 +56,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let unsubscribeLink: (() => void) | null = null;
 
     const unsubscribeStore = store.onChange((doc) => setAppState(doc));
+    const unsubscribePresence = onPresence(() => setPresence((count) => count + 1));
 
     const init = async () => {
       await store.load();
@@ -88,6 +96,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       cancelled = true;
       if (expiryTimer !== null) clearInterval(expiryTimer);
       unsubscribeStore();
+      unsubscribePresence();
       unsubscribeStatus?.();
       unsubscribeLink?.();
       getP2PManager()?.destroy();
@@ -102,7 +111,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   showToastRef.current = notify;
 
   return (
-    <AppContext.Provider value={{ appState, isLoaded, block, serviceStatus, notify }}>
+    <AppContext.Provider value={{ appState, isLoaded, block, serviceStatus, notify, presence }}>
       {children}
       <div aria-live="polite" role="status">
         {toast && (

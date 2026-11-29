@@ -11,6 +11,7 @@ import { searchContacts } from '../model/search';
 import { contactName, contactState, contactSubtitle } from '../model/contact';
 import { getLastBackupAt } from '../io/backup';
 import { store } from '../store/automerge-store';
+import { isOnline } from '../store/presence';
 import { deleteCustody } from '../trust/custody';
 import { ConfirmDialog } from '../ui/Dialog';
 
@@ -92,7 +93,7 @@ export const ContactsView: React.FC = () => {
       // Solange die Verbindung noch steht: Angaben bei den Kontakten zurückziehen
       const sharing = selected.filter((id) => {
         const connection = appState.connections[id];
-        return connection.kind !== 'local' && connection.status === 'online' && connection.allowedFields.length > 0;
+        return connection.kind !== 'local' && isOnline(connection.id) && connection.allowedFields.length > 0;
       });
       for (const id of sharing) await store.setShare(id, []);
       if (sharing.length > 0) await new Promise((resolve) => setTimeout(resolve, 600));
@@ -312,7 +313,7 @@ export const ContactsView: React.FC = () => {
             onCancel={() => setConfirmDelete(false)}
           >
             <p>
-              Die Einträge und deine Notizen dazu werden von diesem Gerät gelöscht. Das lässt sich nicht
+              Die Einträge und deine Notizen dazu werden aus deinem Adressbuch gelöscht. Das lässt sich nicht
               rückgängig machen, außer über eine Sicherung.
             </p>
             {selectedLinked > 0 && (
@@ -349,7 +350,7 @@ export const ContactsView: React.FC = () => {
 
           {backupDue && (
             <div className="note section">
-              <p className="note-title">Deine Daten liegen nur auf diesem Gerät</p>
+              <p className="note-title">Deine Daten liegen nur auf deinen eigenen Geräten</p>
               <p className="small">
                 Geht das Gerät verloren oder werden die Browserdaten gelöscht, ist das Adressbuch weg.
                 {lastBackup ? ' Deine letzte Sicherung ist älter als einen Monat.' : ' Du hast noch keine Sicherung.'}

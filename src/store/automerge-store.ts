@@ -28,7 +28,7 @@ import {
 import { manualOverrides, mergeRecords } from '../model/merge';
 import type { IncomingContact } from '../model/dedupe';
 import { createUuid, isFromNewerApp, migrateState, needsMigration } from './migrate';
-import { isExpired, keepFields, sanitizeRemoteCard, type ShareLimit } from '../utils/policy';
+import { isExpired, keepFields, sanitizeRemoteCard, sanitizeStamp, type ShareLimit } from '../utils/policy';
 import { isCardField } from '../model/fields';
 import { createVaultKey, MAX_TRUSTED, MIN_TRUSTED } from '../trust/vault';
 import { displayNameOfCard } from '../model/contact';
@@ -74,6 +74,12 @@ export interface ImportResult {
   ids: string[];
 }
 
+/** Jetzt, aber nie früher als der bisherige Zeitpunkt */
+function laterIso(previous: string | undefined, now: number = Date.now()): string {
+  const before = previous ? Date.parse(previous) : NaN;
+  return new Date(Number.isFinite(before) ? Math.max(now, before + 1) : now).toISOString();
+}
+
 function ensureLegacySource(doc: AppState): void {
   if (!doc.sources) doc.sources = {};
   if (!doc.sources[LEGACY_SOURCE_ID]) {
@@ -105,6 +111,99 @@ function cleanExtra(extra: IncomingContact['extra']): SourceRecord['extra'] | un
   const phones = clean(extra.phones);
   if (emails.length === 0 && phones.length === 0) return undefined;
   return { ...(emails.length > 0 ? { emails } : {}), ...(phones.length > 0 ? { phones } : {}) };
+}
+
+function timeOf(iso: string | undefined): number {
+  const time = iso ? Date.parse(iso) : NaN;
+  return Number.isFinite(time) ? time : 0;
+}
+
+/** Zwei Geräte haben dieselbe Änderung eines Kontakts festgehalten */
+const SAME_ACTIVITY_MS = 10 * 60 * 1000;
+
+/** Was vom Stand vor dem Zusammenführen gebraucht wird */
+interface BeforeMerge {
+  heads: string;
+  cardAt: string;
+  connections: Map<string, { shareAt?: string; remoteAt?: number; records: string }>;
+}
+
+/**
+ * Hält fest, was nach dem Zusammenführen verglichen wird. Das muss vorher
+ * geschehen: Der bisherige Stand lässt sich danach nicht mehr verlässlich lesen.
+ */
+function beforeMerge(doc: Automerge.Doc<AppState>): BeforeMerge {
+  const connections: BeforeMerge['connections'] = new Map();
+  for (const connection of Object.values(doc.connections)) {
+    connections.set(connection.id, {
+      shareAt: connection.shareAt,
+      remoteAt: connection.remoteAt,
+      records: connection.kind === 'local' && connection.records ? Object.keys(connection.records).sort().join() : '',
+    });
+  }
+  return { heads: Automerge.getHeads(doc).join(), cardAt: doc.myCard.updatedAt, connections };
+}
+
+/**
+ * Räumt nach dem Zusammenführen zweier eigener Geräte auf. Jedes Gerät kommt
+ * dabei zum selben Ergebnis, auch wenn beide gleichzeitig aufräumen.
+ *
+ * - Zeitstempel laufen nie rückwärts. Sonst würden Kontakte den
+ *   zusammengeführten Stand als veraltet ablehnen.
+ * - Hat ein Kontakt beiden Geräten dieselbe Änderung geschickt, steht sie
+ *   nur einmal in der Änderungsübersicht.
+ * - Die angezeigte Karte eines nicht verbundenen Eintrags wird neu
+ *   berechnet, wenn Datensätze hinzugekommen oder weggefallen sind.
+ */
+function settleMerge(before: BeforeMerge, merged: Automerge.Doc<AppState>): Automerge.Doc<AppState> {
+  const cardBack = timeOf(merged.myCard.updatedAt) < timeOf(before.cardAt);
+  const stamps: Array<{ id: string; shareAt?: string; remoteAt?: number }> = [];
+  const recompute: string[] = [];
+  for (const connection of Object.values(merged.connections)) {
+    const old = before.connections.get(connection.id);
+    if (!old) continue;
+    const fix: { id: string; shareAt?: string; remoteAt?: number } = { id: connection.id };
+    if (old.shareAt && timeOf(connection.shareAt) < timeOf(old.shareAt)) fix.shareAt = old.shareAt;
+    if (old.remoteAt !== undefined && (connection.remoteAt ?? 0) < old.remoteAt) fix.remoteAt = old.remoteAt;
+    if (fix.shareAt || fix.remoteAt !== undefined) stamps.push(fix);
+    if (
+      connection.kind === 'local' &&
+      connection.records &&
+      Object.keys(connection.records).sort().join() !== old.records
+    ) {
+      recompute.push(connection.id);
+    }
+  }
+
+  const doubled: number[] = [];
+  const seen = new Map<string, number>();
+  (merged.activity ?? []).forEach((entry, index) => {
+    const key = [entry.connectionId, entry.field, entry.oldValue, entry.newValue].join('\u0000');
+    const at = timeOf(entry.at);
+    const earlier = seen.get(key);
+    if (earlier !== undefined && Math.abs(at - earlier) < SAME_ACTIVITY_MS) doubled.push(index);
+    else seen.set(key, at);
+  });
+  const overflow = (merged.activity ?? []).length - doubled.length - MAX_ACTIVITY_ENTRIES;
+
+  if (!cardBack && stamps.length === 0 && recompute.length === 0 && doubled.length === 0 && overflow <= 0) {
+    return merged;
+  }
+  return Automerge.change(merged, 'Nach dem Abgleich eigener Geräte aufgeräumt', (doc) => {
+    if (cardBack) doc.myCard.updatedAt = before.cardAt;
+    for (const fix of stamps) {
+      const connection = doc.connections[fix.id];
+      if (!connection) continue;
+      if (fix.shareAt) connection.shareAt = fix.shareAt;
+      if (fix.remoteAt !== undefined) connection.remoteAt = fix.remoteAt;
+    }
+    for (const index of doubled.reverse()) doc.activity.splice(index, 1);
+    if (overflow > 0) doc.activity.splice(0, overflow);
+    for (const id of recompute) {
+      const connection = doc.connections[id];
+      if (connection) recomputeCard(doc, connection);
+    }
+  });
 }
 
 export class AutomergeStore {
@@ -192,11 +291,13 @@ export class AutomergeStore {
       });
     }
 
-    const stale = Object.values(doc.connections).filter((c) => c.status !== 'offline');
+    // Ältere Stände führen den Verbindungszustand noch im Adressbuch. Er
+    // gehört dem einzelnen Gerät (store/presence) und wird hier entfernt.
+    const stale = Object.values(doc.connections).filter((c) => c.status !== undefined);
     if (stale.length > 0) {
-      doc = Automerge.change(doc, 'Verbindungszustand zurücksetzen', (draft) => {
+      doc = Automerge.change(doc, 'Verbindungszustand aus dem Adressbuch entfernt', (draft) => {
         for (const connection of Object.values(draft.connections)) {
-          if (connection.status !== 'offline') connection.status = 'offline';
+          if (connection.status !== undefined) delete connection.status;
         }
       });
     }
@@ -258,7 +359,8 @@ export class AutomergeStore {
           changed = true;
         }
       }
-      if (changed) doc.myCard.updatedAt = new Date().toISOString();
+      // Nie rückwärts, auch wenn die Uhr dieses Geräts nachgeht
+      if (changed) doc.myCard.updatedAt = laterIso(doc.myCard.updatedAt);
     });
   }
 
@@ -273,7 +375,6 @@ export class AutomergeStore {
         peerPubKey,
         allowedFields: [...allowedFields],
         storeRemoteCard: true,
-        status: 'offline',
         createdAt: new Date().toISOString(),
       };
     });
@@ -360,8 +461,7 @@ export class AutomergeStore {
             peerPubKey: '',
             allowedFields: [],
             storeRemoteCard: true,
-            status: 'offline',
-            createdAt: now,
+                createdAt: now,
             remoteCard: { ...card },
             records: { [key]: record },
           };
@@ -551,7 +651,6 @@ export class AutomergeStore {
         peerPubKey: '',
         allowedFields: [],
         storeRemoteCard: true,
-        status: 'offline',
         createdAt: snapshot.createdAt || new Date().toISOString(),
         records,
       };
@@ -672,15 +771,6 @@ export class AutomergeStore {
   }
 
   /**
-   * Setzt nur den Verbindungszustand, ohne unnötige Änderungen zu erzeugen
-   */
-  async setConnectionStatus(id: string, status: Connection['status']): Promise<void> {
-    const connection = this.doc.connections[id];
-    if (!connection || connection.status === status) return;
-    await this.updateConnection(id, { status });
-  }
-
-  /**
    * Ändert die privaten Angaben zu einem Kontakt (werden nie übertragen)
    */
   async updateContactPrivate(id: string, updates: Partial<ContactPrivate>): Promise<void> {
@@ -703,9 +793,18 @@ export class AutomergeStore {
    * gegenüber dem bisherigen Stand geändert hat.
    * Gibt die Anzahl der geänderten Felder zurück.
    */
-  async applyRemoteCard(id: string, received: unknown, limit: ShareLimit | null = null): Promise<number> {
+  async applyRemoteCard(
+    id: string,
+    received: unknown,
+    limit: ShareLimit | null = null,
+    at?: unknown
+  ): Promise<number> {
     const existing = this.doc.connections[id];
     if (!existing) return 0;
+    // Ein älterer Stand überschreibt keinen neueren (zweites, noch nicht
+    // abgeglichenes Gerät des Kontakts)
+    const stamp = sanitizeStamp(at);
+    if (stamp !== undefined && existing.remoteAt !== undefined && stamp < existing.remoteAt) return 0;
 
     let card = sanitizeRemoteCard(received);
     // Eine Befristung, die schon abgelaufen ist, gilt sofort
@@ -735,6 +834,7 @@ export class AutomergeStore {
         connection.remoteCard = card;
       }
       connection.lastSyncAt = now;
+      if (stamp !== undefined && connection.remoteAt !== stamp) connection.remoteAt = stamp;
       if (limit) {
         if (connection.remoteUntil !== limit.until) connection.remoteUntil = limit.until;
         if ((connection.remoteKeep ?? []).join(',') !== limit.keep.join(',')) connection.remoteKeep = [...limit.keep];
@@ -763,6 +863,7 @@ export class AutomergeStore {
   async setShare(id: string, fields: string[], limit: ShareLimit | null = null): Promise<void> {
     const allowed = fields.filter(isCardField);
     await this.updateConnection(id, {
+      shareAt: laterIso(this.doc.connections[id]?.shareAt),
       allowedFields: allowed,
       shareUntil: limit ? limit.until : undefined,
       fieldsAfter: limit ? limit.keep.filter((field) => (allowed as string[]).includes(field)) : undefined,
@@ -792,6 +893,10 @@ export class AutomergeStore {
         if (isExpired(connection.shareUntil, now)) {
           const after = (connection.fieldsAfter ?? []).filter(isCardField);
           connection.allowedFields = [...after];
+          // Der Zeitpunkt des Ablaufs, nicht der des Umsetzens: So schreiben
+          // zwei eigene Geräte denselben Wert
+          const expiredAt = connection.shareUntil ?? at;
+          if (!connection.shareAt || connection.shareAt < expiredAt) connection.shareAt = expiredAt;
           delete connection.shareUntil;
           delete connection.fieldsAfter;
         }
@@ -1029,7 +1134,6 @@ export class AutomergeStore {
         peerPubKey: pubKey,
         allowedFields: fields,
         storeRemoteCard: true,
-        status: 'offline',
         createdAt: local?.createdAt || new Date().toISOString(),
       };
       const connection = doc.connections[fingerprint];
@@ -1252,8 +1356,13 @@ export class AutomergeStore {
    * Ersetzt den gesamten Stand durch eine Sicherung.
    * Wirft einen Fehler, wenn die Sicherung nicht lesbar oder zu neu ist;
    * in diesem Fall bleibt der bisherige Stand unverändert.
+   *
+   * Eine Sicherung ist älter als das, was Kontakte zuletzt erhalten haben.
+   * Damit trotzdem gilt, was jetzt auf diesem Gerät steht, bekommt die eigene
+   * Karte den Zeitpunkt der Wiederherstellung. Beim Koppeln eines weiteren
+   * Geräts (`asOwnDevice`) bleibt der Stand unverändert.
    */
-  async replaceWith(snapshot: Uint8Array): Promise<void> {
+  async replaceWith(snapshot: Uint8Array, options: { asOwnDevice?: boolean } = {}): Promise<void> {
     const doc = Automerge.load<AppState>(snapshot);
     if (!doc || typeof doc !== 'object' || !(doc as any).myCard) {
       throw new Error('Die Sicherung enthält kein Adressbuch.');
@@ -1262,8 +1371,45 @@ export class AutomergeStore {
       throw new Error('Die Sicherung stammt von einer neueren App-Version.');
     }
     this.adopt(doc);
+    if (!options.asOwnDevice && !this.blocked) {
+      this.doc = Automerge.change(this.doc, 'Wiederhergestellt', (draft) => {
+        draft.myCard.updatedAt = laterIso(draft.myCard.updatedAt);
+      });
+    }
     await this.save();
     this.notifyListeners();
+  }
+
+  // --- Abgleich zwischen den eigenen Geräten ---
+
+  /**
+   * Nächste Nachricht für ein anderes eigenes Gerät. Ohne Nachricht (null)
+   * ist aus Sicht dieses Geräts alles abgeglichen.
+   */
+  ownSyncOut(state: Automerge.SyncState): [Automerge.SyncState, Uint8Array | null] {
+    return Automerge.generateSyncMessage(this.doc, state);
+  }
+
+  /**
+   * Übernimmt eine Abgleich-Nachricht eines anderen eigenen Geräts. Beide
+   * Adressbücher werden zusammengeführt, nichts geht verloren.
+   */
+  async ownSyncIn(state: Automerge.SyncState, message: Uint8Array): Promise<Automerge.SyncState> {
+    if (this.blocked) return state;
+    const before = beforeMerge(this.doc);
+    const [received, next] = Automerge.receiveSyncMessage(this.doc, state, message);
+    // Das Dokument gilt ab hier in der neuen Fassung, auch wenn nichts Neues dabei war
+    this.doc = received;
+    if (before.heads === Automerge.getHeads(received).join()) return next;
+    if (isFromNewerApp(received)) {
+      this.blocked = 'newer';
+      this.notifyListeners();
+      throw new Error('Das andere Gerät nutzt eine neuere App-Version.');
+    }
+    this.doc = settleMerge(before, received);
+    await this.save();
+    this.notifyListeners();
+    return next;
   }
 
   onChange(listener: (doc: Automerge.Doc<AppState>) => void): () => void {
