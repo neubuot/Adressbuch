@@ -24,6 +24,9 @@
     "readable-stream": "^4.7.0",
     "simple-peer": "^9.11.1"
   },
+  "overrides": {
+    "uuid": "^11.1.1"
+  },
   "devDependencies": {
     "@playwright/test": "^1.48.2",
     "@types/node": "^22.10.7",
