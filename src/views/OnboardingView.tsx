@@ -6,7 +6,11 @@ import { useState } from 'react';
 import { store } from '../store/automerge-store';
 import { href } from '../router';
 
-export const OnboardingView: React.FC<{ invited: boolean; onDone: () => void }> = ({ invited, onDone }) => {
+export const OnboardingView: React.FC<{ invited: boolean; listInvite?: boolean; onDone: () => void }> = ({
+  invited,
+  listInvite,
+  onDone,
+}) => {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
   const [saving, setSaving] = useState(false);
@@ -29,7 +33,9 @@ export const OnboardingView: React.FC<{ invited: boolean; onDone: () => void }> 
       </svg>
       <h1 className="page-title">P2P Adressbuch</h1>
       <p className="page-lead">
-        {invited
+        {listInvite
+          ? 'Du wurdest in eine gemeinsame Liste eingeladen. Sag kurz, wie du heißt, dann geht es weiter zur Liste.'
+          : invited
           ? 'Du wurdest eingeladen. Sag kurz, wie du heißt, dann geht es weiter zum Verbinden.'
           : 'Ein Adressbuch, das sich selbst aktuell hält. Wie heißt du?'}
       </p>
@@ -61,7 +67,7 @@ export const OnboardingView: React.FC<{ invited: boolean; onDone: () => void }> 
           />
         </div>
         <button type="submit" className="btn btn-primary btn-block" disabled={!canSubmit || saving}>
-          {invited ? 'Weiter' : 'Fertig'}
+          {invited || listInvite ? 'Weiter' : 'Fertig'}
         </button>
       </form>
 

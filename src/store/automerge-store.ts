@@ -8,6 +8,8 @@ import {
   ADDRESS_CARD_FIELDS,
   CONTACT_PRIVATE_FIELDS,
   LEGACY_SOURCE_ID,
+  LINK_SOURCE_ID,
+  groupSourceId,
   MANUAL_SOURCE_ID,
   SCHEMA_VERSION,
   INTRO_MAX_AGE_DAYS,
@@ -15,6 +17,10 @@ import {
   pairKey,
   recordKey,
   type ActivityEntry,
+  type CardFollow,
+  type CardLink,
+  type GroupMember,
+  type SharedGroup,
   type AddressCard,
   type AppState,
   type Connection,
@@ -72,6 +78,10 @@ export interface ImportResult {
   updated: number;
   merged: number;
   ids: string[];
+}
+
+function sortKeys<T extends object>(value: T): T {
+  return Object.fromEntries(Object.entries(value).sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))) as T;
 }
 
 /** Jetzt, aber nie früher als der bisherige Zeitpunkt */
@@ -707,6 +717,13 @@ export class AutomergeStore {
     if (sourceId === MANUAL_SOURCE_ID) return result;
 
     await this.change(`Import ${sourceId} zurückgenommen`, (doc) => {
+      // Quellen, die sich selbst aktuell halten, sollen nicht gleich wieder auftauchen
+      if (sourceId === LINK_SOURCE_ID && doc.follows) {
+        for (const id of Object.keys(doc.follows)) delete doc.follows[id];
+      }
+      for (const group of Object.values(doc.groups ?? {})) {
+        if (groupSourceId(group.id) === sourceId && group.adopt) group.adopt = false;
+      }
       for (const id of Object.keys(doc.connections)) {
         const connection = doc.connections[id];
         if (!connection.records) continue;
@@ -1243,6 +1260,140 @@ export class AutomergeStore {
     if (!marker && !current) return;
     if (marker && current && current.setId === marker.setId && current.version === marker.version) return;
     await this.updateConnection(connectionId, { custody: marker ?? undefined });
+  }
+
+  // --- Karte als Link ---
+
+  async addLink(link: CardLink): Promise<void> {
+    await this.change(`Link ${link.id} angelegt`, (doc) => {
+      if (!doc.links) doc.links = {};
+      doc.links[link.id] = { ...link, fields: link.fields.filter(isCardField) };
+    });
+  }
+
+  async setLinkFields(id: string, fields: string[]): Promise<void> {
+    if (!this.doc.links?.[id]) return;
+    await this.change(`Link ${id} geändert`, (doc) => {
+      const link = doc.links?.[id];
+      if (!link) return;
+      link.fields = fields.filter(isCardField);
+      link.changedAt = laterIso(link.changedAt);
+    });
+  }
+
+  async removeLink(id: string): Promise<void> {
+    if (!this.doc.links?.[id]) return;
+    await this.change(`Link ${id} entfernt`, (doc) => {
+      if (doc.links) delete doc.links[id];
+    });
+  }
+
+  async addFollow(follow: CardFollow): Promise<void> {
+    await this.change(`Karte ${follow.id} wird aktuell gehalten`, (doc) => {
+      if (!doc.follows) doc.follows = {};
+      if (!doc.follows[follow.id]) doc.follows[follow.id] = { ...follow };
+    });
+  }
+
+  async updateFollow(id: string, updates: { at?: number; gone?: boolean }): Promise<void> {
+    const current = this.doc.follows?.[id];
+    if (!current) return;
+    if ((updates.at === undefined || updates.at === current.at) && (updates.gone === undefined || updates.gone === !!current.gone)) return;
+    await this.change(`Karte ${id} aktualisiert`, (doc) => {
+      const follow = doc.follows?.[id];
+      if (!follow) return;
+      if (updates.at !== undefined) follow.at = updates.at;
+      if (updates.gone !== undefined) follow.gone = updates.gone;
+    });
+  }
+
+  async removeFollow(id: string): Promise<void> {
+    if (!this.doc.follows?.[id]) return;
+    await this.change(`Karte ${id} wird nicht mehr aktuell gehalten`, (doc) => {
+      if (doc.follows) delete doc.follows[id];
+    });
+  }
+
+  // --- Gemeinsame Listen ---
+
+  async addGroup(group: SharedGroup): Promise<void> {
+    await this.change(`Liste ${group.id} hinzugefügt`, (doc) => {
+      if (!doc.groups) doc.groups = {};
+      if (!doc.groups[group.id]) doc.groups[group.id] = { ...group, fields: group.fields.filter(isCardField) };
+    });
+  }
+
+  async updateGroup(id: string, updates: { fields?: string[]; adopt?: boolean; name?: string }): Promise<void> {
+    if (!this.doc.groups?.[id]) return;
+    await this.change(`Liste ${id} geändert`, (doc) => {
+      const group = doc.groups?.[id];
+      if (!group) return;
+      if (updates.fields) {
+        group.fields = updates.fields.filter(isCardField);
+        group.changedAt = laterIso(group.changedAt);
+      }
+      if (updates.adopt !== undefined && !!group.adopt !== updates.adopt) group.adopt = updates.adopt;
+      if (updates.name && group.name !== updates.name) group.name = updates.name.slice(0, 80);
+    });
+  }
+
+  /** Hält fest, wer zuletzt in der Liste stand. Ändert nichts, wenn alles gleich geblieben ist. */
+  async setGroupMembers(id: string, members: Record<string, GroupMember>): Promise<boolean> {
+    const current = this.doc.groups?.[id];
+    if (!current) return false;
+    if (JSON.stringify(sortKeys(current.members ?? {})) === JSON.stringify(sortKeys(members))) return false;
+    await this.change(`Mitglieder der Liste ${id} aktualisiert`, (doc) => {
+      const group = doc.groups?.[id];
+      if (!group) return;
+      if (!group.members) group.members = {};
+      for (const tag of Object.keys(group.members)) {
+        if (!members[tag]) delete group.members[tag];
+      }
+      for (const [tag, member] of Object.entries(members)) {
+        const old = group.members[tag];
+        if (!old || old.at !== member.at || JSON.stringify(sortKeys(old.card)) !== JSON.stringify(sortKeys(member.card))) {
+          group.members[tag] = { card: { ...member.card }, at: member.at };
+        }
+      }
+    });
+    return true;
+  }
+
+  async removeGroup(id: string): Promise<void> {
+    if (!this.doc.groups?.[id]) return;
+    await this.change(`Liste ${id} entfernt`, (doc) => {
+      if (doc.groups) delete doc.groups[id];
+    });
+  }
+
+  /**
+   * Legt Karten aus einer Quelle ab, die sich von selbst aktuell hält (Link
+   * oder gemeinsame Liste). Eine Karte, die es aus dieser Quelle schon
+   * gibt, wird an ihrem Kontakt erneuert; sonst entsteht ein neuer Eintrag.
+   * Nichts wird verdoppelt.
+   */
+  async upsertSourceCards(
+    source: Pick<ImportSource, 'id' | 'kind' | 'name'>,
+    cards: Array<{ externalId: string; card: RemoteCard }>
+  ): Promise<ImportResult> {
+    const targets = new Map<string, string>();
+    for (const connection of Object.values(this.doc.connections)) {
+      for (const record of Object.values(connection.records ?? {})) {
+        if (record.sourceId === source.id) targets.set(record.externalId, connection.id);
+      }
+    }
+    const items: ImportItem[] = [];
+    cards.forEach((entry, index) => {
+      const card = sanitizeRemoteCard(entry.card);
+      const targetId = targets.get(entry.externalId);
+      if (targetId) {
+        // Unverändert? Dann nichts schreiben
+        const existing = this.doc.connections[targetId]?.records?.[recordKey(source.id, entry.externalId)];
+        if (existing && JSON.stringify(sortKeys(existing.card)) === JSON.stringify(sortKeys(card))) return;
+      }
+      items.push({ index, contact: { card }, externalId: entry.externalId, targetId });
+    });
+    return this.applyImport(source, items, { dataOrigin: source.name });
   }
 
   async clearActivity(): Promise<void> {

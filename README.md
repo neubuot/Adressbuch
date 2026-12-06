@@ -134,6 +134,33 @@ Deine Kontakte verbinden sich danach von selbst wieder mit dir.
 **Du bist Vertrauensperson?** Gib deinen Teil nur weiter, wenn du sicher bist, dass wirklich
 die richtige Person danach fragt. Ruf an oder sprich persönlich.
 
+### Meine Karte als Link
+
+Für alle, die die App nicht nutzen: **Mehr → Meine Karte als Link**. Du wählst, was der Link
+zeigt, und gibst ihn als Link oder QR-Code weiter (E-Mail-Signatur, Visitenkarte, Aushang).
+
+- Wer den Link öffnet, sieht deine Angaben immer aktuell und kann sie mit einem Tipp ins
+  Telefonbuch übernehmen. Eine Anmeldung oder die App braucht es dafür nicht.
+- Wer die App nutzt, kann die Karte in sein Adressbuch übernehmen. Der Eintrag bleibt dann
+  von selbst aktuell.
+- Du kannst mehrere Links mit unterschiedlichen Angaben anlegen und jeden einzeln
+  zurückziehen. Danach zeigt er nichts mehr.
+- Jeder, der den Link hat, kann ihn lesen und weitergeben. Nimm nur auf, was du auch auf eine
+  Visitenkarte drucken würdest.
+
+### Gemeinsame Listen
+
+Für Klasse, Verein, Hausgemeinschaft oder Familie: **Mehr → Gemeinsame Listen**.
+
+1. Liste anlegen, Namen vergeben und wählen, was die anderen von dir sehen.
+2. Den Einladungslink an alle geben, die dazugehören.
+3. Wer den Link öffnet, trägt sich selbst ein und wählt, was die anderen sehen. Wer die App
+   noch nie benutzt hat, nennt vorher kurz seinen Namen.
+
+Jeder hält seinen Eintrag über die eigene Karte aktuell und kann die Liste jederzeit
+verlassen. Auf Wunsch erscheinen die Mitglieder auch in deinen Kontakten. Eine Liste fasst
+höchstens 200 Mitglieder.
+
 ### Mehrere eigene Geräte
 
 Dasselbe Adressbuch auf Handy und Rechner:
@@ -228,6 +255,8 @@ Unter **Mehr → Über diese App** stehen die Version, der Stand und das Datum, 
 | **Tags** | Kontakte ordnen und filtern |
 | **Export** | CSV, vCard oder JSON; Reihenfolge wählbar, Auswahl nach Tags |
 | **Sicherung** | Verschlüsselt, mit Wiederherstellung auf einem anderen Gerät |
+| **Karte als Link** | Kontaktdaten als Link oder QR-Code, lesbar ohne die App, immer aktuell, einzeln zurückziehbar |
+| **Gemeinsame Listen** | Klasse, Verein, Hausgemeinschaft: Alle tragen sich selbst ein, niemand pflegt eine Tabelle |
 | **Mehrere eigene Geräte** | Dasselbe Adressbuch auf Handy und Rechner, Abgleich direkt von Gerät zu Gerät |
 | **App** | Installierbar, offline nutzbar, helles und dunkles Farbschema |
 
@@ -530,6 +559,20 @@ Wer gerade verbunden ist, steht nicht im Adressbuch. Das weiß nur das einzelne 
   aufgezeichnet hat, kann sie nachträglich lesen. Der Geräteschlüssel dient zugleich dem
   Signieren und der Schlüsselvereinbarung. Die Umsetzung ist von niemandem außer dem Autor
   geprüft.
+- **Karte als Link und gemeinsame Listen:** Die Angaben liegen verschlüsselt in Fächern
+  beim Vermittlungsdienst (AES-256-GCM). Fach und Schlüssel entstehen aus einem zufälligen
+  Geheimnis von 128 Bit, das nur im Link steht, hinter dem `#`. Dieser Teil der Adresse wird
+  nicht an den Server gesendet. Der Dienst kann den Inhalt nicht lesen. Er sieht, wann und
+  von welcher Netzadresse ein Fach geschrieben oder abgeholt wird, bei einer Liste also
+  auch, welche Netzadressen dazugehören. Wer den Link hat, kann lesen und könnte ein Fach
+  überschreiben. Deshalb ist jeder Eintrag mit dem Geräteschlüssel seines Urhebers signiert:
+  Ein untergeschobener Inhalt wird nicht angezeigt, und das Gerät des Urhebers legt sein
+  Fach beim nächsten Abgleich neu an. Nicht verhindern lässt sich, dass jemand mit dem Link
+  einer Liste sich selbst einträgt, die Mitgliederliste vorübergehend leert oder den Namen
+  der Liste ändert. Eine Verwaltung mit Rechten gibt es nicht, und andere Mitglieder lassen
+  sich nicht entfernen. Ein zurückgezogener Link zeigt nichts mehr, was jemand schon
+  übernommen hat, bleibt aber bei ihm. Einträge, die länger als 180 Tage niemand erneuert,
+  verfallen. Die Umsetzung ist von niemandem außer dem Autor geprüft.
 - **Nur Karten gehen über das Postfach.** Verbinden, Vorstellen und das Hinterlegen bei
   Vertrauten brauchen weiterhin beide Geräte gleichzeitig.
 - **Mehrere eigene Geräte:** Beim Koppeln gehen der private Geräteschlüssel und das ganze

@@ -8,7 +8,7 @@
  * wird nichts übertragen, damit kein Gerät Daten des anderen beschädigt.
  */
 export const SCHEMA_VERSION = '2.2.0';
-export const APP_VERSION = '0.7.0';
+export const APP_VERSION = '0.8.0';
 
 export function schemaMajor(version: string | undefined): number {
   const major = parseInt((version || '1').split('.')[0], 10);
@@ -130,7 +130,18 @@ export type ContactPrivateField = (typeof CONTACT_PRIVATE_FIELDS)[number];
  * abweichenden Angaben gilt (kleiner gewinnt). Eigene Eingaben von Hand
  * gehen immer vor.
  */
-export type ImportSourceKind = 'manual' | 'legacy' | 'file' | 'phone' | 'google' | 'linkedin' | 'microsoft';
+export type ImportSourceKind =
+  | 'manual'
+  | 'legacy'
+  | 'file'
+  | 'phone'
+  | 'google'
+  | 'linkedin'
+  | 'microsoft'
+  /** Karten, die jemand per Link weitergegeben hat */
+  | 'link'
+  /** Mitglieder einer gemeinsamen Liste */
+  | 'group';
 
 export interface ImportSource {
   id: string;
@@ -314,6 +325,73 @@ export interface TrustSetup {
   members: Record<string, TrustMember>;
 }
 
+/**
+ * Meine Karte als Link: Wer den Link öffnet, sieht die hier freigegebenen
+ * Angaben immer aktuell, auch ohne die App zu nutzen.
+ */
+export interface CardLink {
+  id: string;
+  /** Wofür der Link gedacht ist, z. B. "E-Mail-Signatur" (nur für mich) */
+  label: string;
+  /** Geheimnis, aus dem Fach und Schlüssel entstehen; es steht im Link */
+  secret: string;
+  fields: string[];
+  createdAt: string;
+  /** Letzte Änderung an der Freigabe dieses Links */
+  changedAt?: string;
+}
+
+/** Eine fremde Karte, die ich per Link erhalten habe und aktuell halte */
+export interface CardFollow {
+  /** Kennung des Fachs, zugleich Schlüssel in `follows` */
+  id: string;
+  secret: string;
+  /** Kurzform des Schlüssels, dessen Signatur gelten darf */
+  tag: string;
+  addedAt: string;
+  /** Zeitstempel des zuletzt übernommenen Stands */
+  at?: number;
+  /** true, wenn die Karte zurückgezogen wurde */
+  gone?: boolean;
+}
+
+/** Ein Mitglied einer gemeinsamen Liste, wie es zuletzt abgeholt wurde */
+export interface GroupMember {
+  card: RemoteCard;
+  /** Zeitstempel des Stands */
+  at: number;
+}
+
+/**
+ * Eine gemeinsame Liste (Klasse, Verein, Hausgemeinschaft): Alle tragen
+ * sich selbst ein und halten ihren Eintrag aktuell.
+ */
+export interface SharedGroup {
+  /** Kennung des Fachs der Mitgliederliste */
+  id: string;
+  name: string;
+  /** Geheimnis der Liste; es steht im Einladungslink */
+  secret: string;
+  /** Was die anderen von mir sehen */
+  fields: string[];
+  joinedAt: string;
+  changedAt?: string;
+  /** true: Mitglieder erscheinen auch in meinen Kontakten */
+  adopt?: boolean;
+  /** Zuletzt abgeholte Mitglieder (Schlüssel: Kurzform ihres Schlüssels) */
+  members?: Record<string, GroupMember>;
+}
+
+export const LINK_SOURCE_ID = 'link';
+export const LINK_SOURCE_NAME = 'Karten per Link';
+
+export function groupSourceId(groupId: string): string {
+  return `group:${groupId}`;
+}
+
+/** Wie viele Mitglieder eine gemeinsame Liste höchstens hat */
+export const MAX_GROUP_MEMBERS = 200;
+
 /** Wie lange eine unbeantwortete oder nicht zustande gekommene Vorstellung bestehen bleibt */
 export const INTRO_MAX_AGE_DAYS = 30;
 
@@ -336,6 +414,12 @@ export interface AppState {
   trust?: TrustSetup;
   /** Frühere Vertraute, die ihren Teil noch löschen sollen */
   trustDropped?: string[];
+  /** Meine Karte als Link (ab App 0.8) */
+  links?: Record<string, CardLink>;
+  /** Fremde Karten, die ich per Link erhalten habe (Schlüssel: Fach) */
+  follows?: Record<string, CardFollow>;
+  /** Gemeinsame Listen, in denen ich stehe (Schlüssel: Fach der Mitgliederliste) */
+  groups?: Record<string, SharedGroup>;
 }
 
 // --- Nachrichten zwischen zwei Geräten ---

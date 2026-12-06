@@ -22,6 +22,8 @@ import type { SignalData } from 'simple-peer';
 import { getCustody, putRecovery, type VaultPiece } from '../trust/custody';
 import { Mailbox, setMailbox } from '../box/mailbox';
 import { resetPresence } from '../store/presence';
+import { PubSync, setPubSync } from '../pub/pub-sync';
+import { createBoxRequest } from '../pub/sealed';
 import type { OwnSyncState } from '../own/own-sync';
 import { deriveOwnRoom, type PairingPayload } from '../own/pairing';
 import { PairingSession, type PairingRole } from '../own/pairing-session';
@@ -155,6 +157,10 @@ export class P2PManager implements SyncHost {
         const mailbox = new Mailbox(this.config.boxUrl, keyPair);
         setMailbox(mailbox);
         mailbox.start();
+        // Karte als Link und gemeinsame Listen nutzen dieselbe Ablage
+        const pubSync = new PubSync(createBoxRequest(this.config.boxUrl), keyPair);
+        setPubSync(pubSync);
+        pubSync.start();
       }
 
       const signaling = new SignalingClient(this.config.signalingUrl, this.localSessionId);
@@ -426,10 +432,12 @@ export class P2PManager implements SyncHost {
       // Bis zum Neustart nichts mehr mit dem bisherigen Schlüssel übertragen
       this.frozen = true;
       setMailbox(null);
+      setPubSync(null);
       await store.replaceWith(payload.snapshot, { asOwnDevice: true });
       localStorage.setItem('p2p-keypair', JSON.stringify(payload.keyPair));
       // Die Merker des Postfachs gehörten zum bisherigen Schlüssel
       localStorage.removeItem('adressbuch.postfach');
+      localStorage.removeItem('adressbuch.fach');
       this.emit({ type: 'pairing', phase: 'received' });
     } catch (error) {
       console.error('Koppeln fehlgeschlagen', error);
@@ -790,6 +798,7 @@ export class P2PManager implements SyncHost {
   destroy(): void {
     this.destroyed = true;
     setMailbox(null);
+    setPubSync(null);
     if (this.unsubscribeStore) {
       this.unsubscribeStore();
       this.unsubscribeStore = null;
