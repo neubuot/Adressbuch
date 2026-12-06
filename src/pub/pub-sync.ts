@@ -31,6 +31,10 @@ import {
   type RemoteCard,
   type SharedGroup,
 } from '../types';
+import { contactName, displayNameOfCard } from '../model/contact';
+import { isRequestOpen } from '../model/occasion';
+import { hasPostalAddress } from '../labels/address';
+import { answerSlot, openAnswer, requestSlot } from './requests';
 import {
   deriveSealedSlot,
   isKeyTag,
@@ -139,6 +143,11 @@ export async function readLinkCard(request: BoxRequest, token: LinkToken, known 
   const answer = await request({ get: { [target.slot]: known } });
   const found = answer.got[target.slot];
   if (!found) return known ? null : { status: 'missing' };
+  return openLinkCard(target, token, found);
+}
+
+/** Prüft und öffnet den Inhalt, der im Fach einer Karte liegt */
+async function openLinkCard(target: SealedSlot, token: LinkToken, found: { v: string; data: string }): Promise<LinkCardResult> {
   const opened = await openSigned(target, found.data);
   if (!opened || opened.tag !== token.tag) return { status: 'invalid' };
   if (opened.content.t === 'aus') return { status: 'gone', slot: target.slot, v: found.v };
@@ -187,7 +196,15 @@ export async function readGroupInfo(
 
 interface OwnEntry {
   target: SealedSlot;
-  content: { t: string; n: number; schemaVersion: string; fields: RemoteCard };
+  /** `n` ist der Zeitstempel des Stands; alles andere ist der Inhalt */
+  content: Record<string, unknown> & { t: string; n: number };
+}
+
+/** Vergleichswert eines Inhalts ohne seinen Zeitstempel */
+function contentHash(content: Record<string, unknown>): string {
+  const rest: Record<string, unknown> = { ...content };
+  delete rest.n;
+  return stableHash(rest);
 }
 
 export class PubSync {
@@ -255,6 +272,11 @@ export class PubSync {
       links: doc.links ?? {},
       follows: Object.keys(doc.follows ?? {}),
       groups: Object.values(doc.groups ?? {}).map((group) => [group.id, group.fields, group.changedAt, group.adopt, group.name]),
+      occasions: Object.values(doc.occasions ?? {}).map((occasion) => [
+        occasion.id,
+        occasion.name,
+        Object.entries(occasion.entries).map(([id, entry]) => [id, entry.secret, entry.expiresAt, entry.revoked, entry.answer?.at]),
+      ]),
     });
   }
 
@@ -273,7 +295,8 @@ export class PubSync {
     return (
       Object.keys(doc.links ?? {}).length === 0 &&
       Object.keys(doc.follows ?? {}).length === 0 &&
-      Object.keys(doc.groups ?? {}).length === 0
+      Object.keys(doc.groups ?? {}).length === 0 &&
+      Object.keys(doc.occasions ?? {}).length === 0
     );
   }
 
@@ -288,6 +311,7 @@ export class PubSync {
         for (const group of Object.values(store.getDoc().groups ?? {})) {
           await this.syncGroup(group.id);
         }
+        await this.syncOccasions();
         // Der Abgleich selbst kann das Adressbuch ändern (abgeholte Mitglieder)
         this.lastInput = this.input();
       } catch (error) {
@@ -321,7 +345,7 @@ export class PubSync {
 
     for (const entry of entries) {
       const slot = entry.target.slot;
-      const hash = stableHash({ t: entry.content.t, fields: entry.content.fields });
+      const hash = contentHash(entry.content);
       const known = this.state[slot] ?? {};
       const found = answer.got[slot];
       let write: boolean;
@@ -334,7 +358,7 @@ export class PubSync {
           this.state[slot] = { ...known, out: 'neuer', v: found.v, at: now, n: theirN };
           continue;
         }
-        if (theirs && stableHash({ t: theirs.t, fields: theirs.fields }) === hash) {
+        if (theirs && contentHash(theirs) === hash) {
           this.state[slot] = { ...known, out: hash, v: found.v, at: now, n: theirN };
           continue;
         }
@@ -377,10 +401,20 @@ export class PubSync {
   }
 
   private async syncFollows(): Promise<void> {
-    for (const follow of Object.values(store.getDoc().follows ?? {})) {
-      if (follow.gone) continue;
-      const result = await readLinkCard(this.request, follow, this.state[follow.id]?.v ?? '');
-      if (!result || result.status === 'missing' || result.status === 'invalid' || result.status === 'version') continue;
+    // Alle Karten in einer Anfrage, damit viele übernommene Karten den Dienst nicht belasten
+    const follows = Object.values(store.getDoc().follows ?? {}).filter((follow) => !follow.gone);
+    if (follows.length === 0) return;
+    const targets = new Map<string, SealedSlot>();
+    for (const follow of follows) targets.set(follow.id, await linkSlot(follow.secret));
+    const answer = await this.request({
+      get: Object.fromEntries(follows.map((follow) => [targets.get(follow.id)!.slot, this.state[follow.id]?.v ?? ''])),
+    });
+    for (const follow of follows) {
+      const target = targets.get(follow.id)!;
+      const found = answer.got[target.slot];
+      if (!found) continue;
+      const result = await openLinkCard(target, follow, found);
+      if (result.status === 'missing' || result.status === 'invalid' || result.status === 'version') continue;
       this.state[follow.id] = { ...(this.state[follow.id] ?? {}), v: result.v };
       if (result.status === 'gone') {
         await store.updateFollow(follow.id, { gone: true });
@@ -481,6 +515,115 @@ export class PubSync {
       { id: groupSourceId(group.id), kind: 'group', name: `Liste: ${group.name}` },
       Object.entries(members).map(([tag, member]) => ({ externalId: tag, card: member.card }))
     );
+  }
+
+  /**
+   * Anlässe: legt die offenen Anfragen ab und holt die Antworten der Gäste.
+   */
+  private async syncOccasions(): Promise<void> {
+    const doc = store.getDoc();
+    const now = Date.now();
+    const from = displayNameOfCard(doc.myCard);
+    const open: Array<{ occasionId: string; connectionId: string; secret: string }> = [];
+    const entries: OwnEntry[] = [];
+
+    for (const occasion of Object.values(doc.occasions ?? {})) {
+      for (const [connectionId, entry] of Object.entries(occasion.entries)) {
+        const connection = doc.connections[connectionId];
+        if (!connection || !entry.secret || !isRequestOpen(entry, now)) continue;
+        open.push({ occasionId: occasion.id, connectionId, secret: entry.secret });
+        entries.push({
+          target: await requestSlot(entry.secret),
+          content: {
+            t: 'anfrage',
+            n: timeOf(entry.askedAt),
+            schemaVersion: SCHEMA_VERSION,
+            from,
+            occasion: occasion.name,
+            to: contactName(connection),
+            expires: entry.expiresAt ?? '',
+            // Nur die Tatsache, nie die Anschrift selbst
+            have: connection.kind !== 'local' && hasPostalAddress(connection.remoteCard),
+          },
+        });
+      }
+    }
+    await this.publishOwn(entries);
+    if (open.length === 0) return;
+
+    const targets = new Map<string, SealedSlot>();
+    for (const item of open) targets.set(item.secret, await answerSlot(item.secret));
+    const answer = await this.request({
+      get: Object.fromEntries(open.map((item) => {
+        const slot = targets.get(item.secret)!.slot;
+        return [slot, this.state[slot]?.v ?? ''];
+      })),
+    });
+
+    for (const item of open) {
+      const target = targets.get(item.secret)!;
+      const found = answer.got[target.slot];
+      if (!found) continue;
+      this.state[target.slot] = { v: found.v };
+      const opened = await openAnswer(target, this.keys, found.data);
+      if (!opened) continue;
+      // Die Uhr des Gastes kann falsch gehen: nie in der Zukunft
+      const at = Math.min(opened.n > 0 ? opened.n : now, now);
+      await store.setOccasionAnswer(item.occasionId, item.connectionId, {
+        mode: opened.mode,
+        at,
+        ...(opened.address ? { address: opened.address } : {}),
+      });
+
+      // Der Gast hält seine Karte künftig über einen Link aktuell: am gefragten Kontakt verknüpfen
+      if (opened.mode === 'link' && opened.link) {
+        const connection = store.getDoc().connections[item.connectionId];
+        const result = await readLinkCard(this.request, opened.link);
+        if (connection && connection.kind === 'local' && result && result.status === 'ok' && !store.getDoc().follows?.[result.slot]) {
+          await store.upsertSourceCards(
+            { id: LINK_SOURCE_ID, kind: 'link', name: LINK_SOURCE_NAME },
+            [{ externalId: result.slot, card: result.card, targetId: item.connectionId }]
+          );
+          await store.addFollow({
+            id: result.slot,
+            secret: opened.link.secret,
+            tag: opened.link.tag,
+            addedAt: new Date().toISOString(),
+            at: result.at,
+          });
+          this.state[result.slot] = { ...(this.state[result.slot] ?? {}), v: result.v };
+        }
+      }
+    }
+  }
+
+  /** Zieht die Bitte an einen Kontakt zurück: Der Link nimmt keine Antwort mehr an */
+  async revokeRequest(occasionId: string, connectionId: string): Promise<void> {
+    const entry = store.getDoc().occasions?.[occasionId]?.entries[connectionId];
+    if (!entry) return;
+    if (entry.secret && !entry.revoked) {
+      const target = await requestSlot(entry.secret);
+      await this.request({ put: { [target.slot]: await sealSigned(target, this.keys, { t: 'aus', n: Date.now() }) } });
+      delete this.state[target.slot];
+      this.saveState();
+    }
+    await store.revokeOccasionRequest(occasionId, connectionId);
+  }
+
+  /** Löscht einen Anlass. Offene Links nehmen danach keine Antwort mehr an. */
+  async removeOccasion(occasionId: string): Promise<void> {
+    const occasion = store.getDoc().occasions?.[occasionId];
+    if (!occasion) return;
+    const puts: Record<string, string> = {};
+    for (const entry of Object.values(occasion.entries)) {
+      if (!entry.secret || !isRequestOpen(entry)) continue;
+      const target = await requestSlot(entry.secret);
+      puts[target.slot] = await sealSigned(target, this.keys, { t: 'aus', n: Date.now() });
+      delete this.state[target.slot];
+    }
+    if (Object.keys(puts).length > 0) await this.request({ put: puts });
+    this.saveState();
+    await store.removeOccasion(occasionId);
   }
 
   /** Zieht einen eigenen Link zurück: Wer ihn öffnet, sieht danach nichts mehr */

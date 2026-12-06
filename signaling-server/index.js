@@ -20,6 +20,7 @@
  *   STATIC_DIR  Ordner mit der gebauten App (Standard ../dist; "off" schaltet die Auslieferung ab)
  *   BOX_DIR     Ordner für die Fächer des Postfachs. Ohne Angabe liegen sie nur im
  *               Arbeitsspeicher und gehen beim Neustart verloren. "off" schaltet das Postfach ab.
+ *   BOX_RATE    Anfragen an das Postfach je Netzadresse und Minute (Standard 120)
  */
 
 import http from 'node:http';
@@ -38,7 +39,15 @@ const STATIC_DIR =
     : path.resolve(process.env.STATIC_DIR || path.join(here, '..', 'dist'));
 
 const BOX_DIR = process.env.BOX_DIR || '';
-const box = BOX_DIR === 'off' ? null : createBox({ dir: BOX_DIR ? path.resolve(BOX_DIR) : '' });
+// Anfragen an das Postfach je Netzadresse und Minute; ohne Angabe gilt die Vorgabe
+const BOX_RATE = Number.parseInt(process.env.BOX_RATE || '', 10);
+const box =
+  BOX_DIR === 'off'
+    ? null
+    : createBox({
+        dir: BOX_DIR ? path.resolve(BOX_DIR) : '',
+        limits: Number.isInteger(BOX_RATE) && BOX_RATE > 0 ? { ratePerMinute: BOX_RATE } : {},
+      });
 
 const MAX_MESSAGE_BYTES = 64 * 1024;
 const MAX_ROOMS_PER_PEER = 2000;

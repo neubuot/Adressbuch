@@ -999,3 +999,116 @@ label.row:hover {
   max-width: 100%;
   flex: 1 1 11rem;
 }
+
+/* --- Anlässe --- */
+
+.picker {
+  max-height: 22rem;
+  overflow-y: auto;
+  border: 1px solid var(--c-line);
+  border-radius: var(--r-2, 6px);
+}
+
+.occasion-row {
+  padding-bottom: var(--s-3);
+}
+
+.occasion-actions {
+  padding-left: calc(1.375rem + var(--s-1) * 2 + var(--s-3));
+  align-items: center;
+}
+
+.occasion-actions .input {
+  flex: 1 1 14rem;
+  min-width: 0;
+}
+
+/* --- Adressetiketten --- */
+
+.label-custom {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(11rem, 1fr));
+  gap: var(--s-3);
+}
+
+.label-sheet {
+  position: relative;
+  background: #fff;
+  color: #000;
+  overflow: hidden;
+  box-sizing: border-box;
+}
+
+.label {
+  position: absolute;
+  box-sizing: border-box;
+  padding: 3mm 5mm;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  overflow: hidden;
+  font-family: Arial, Helvetica, sans-serif;
+  line-height: 1.2;
+  overflow-wrap: anywhere;
+}
+
+/* Vorschau: verkleinert, mit sichtbaren Etikettenrändern */
+.label-preview {
+  overflow-x: auto;
+  zoom: 0.45;
+}
+
+.label-preview .label-sheet {
+  margin-bottom: 8mm;
+  box-shadow: 0 0 0 1px #999;
+}
+
+.label-preview .label {
+  outline: 0.3mm dashed #aaa;
+  outline-offset: -0.3mm;
+}
+
+.label-preview .label-skipped {
+  background: repeating-linear-gradient(45deg, #eee, #eee 2mm, #fff 2mm, #fff 4mm);
+}
+
+/* Die Bögen in Originalgröße sieht nur der Drucker */
+.label-print {
+  display: none;
+}
+
+@media print {
+  body.printing-labels {
+    margin: 0;
+    padding: 0;
+    background: #fff;
+  }
+
+  body.printing-labels > *:not(.label-print) {
+    display: none !important;
+  }
+
+  body.printing-labels > .label-print {
+    display: block;
+  }
+
+  body.printing-labels .label-sheet {
+    break-after: page;
+    page-break-after: always;
+  }
+
+  body.printing-labels .label-sheet:last-child {
+    break-after: auto;
+    page-break-after: auto;
+  }
+}
+
+/* Etikettenbögen füllen das Blatt ohne Ränder; nur sie nutzen diese Seitenvorgabe */
+@page etikett {
+  size: A4 portrait;
+  margin: 0;
+}
+
+.label-print .label-sheet {
+  page: etikett;
+}

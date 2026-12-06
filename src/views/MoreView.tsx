@@ -28,6 +28,7 @@ export const MoreView: React.FC = () => {
   const tagCount = Object.keys(appState.tags ?? {}).length;
   const linkCount = Object.keys(appState.links ?? {}).length;
   const groupCount = Object.keys(appState.groups ?? {}).length;
+  const occasionCount = Object.keys(appState.occasions ?? {}).length;
   const contactCount = Object.keys(appState.connections).length;
   const duplicateCount = useMemo(
     () => findDuplicates(appState.connections ?? {}, appState.notDuplicates).length,
@@ -93,6 +94,21 @@ export const MoreView: React.FC = () => {
                   : groupCount === 1
                     ? '1 Liste'
                     : `${groupCount} Listen`}
+              </span>
+            </span>
+            <span className="row-arrow" aria-hidden="true" />
+          </a>
+        </li>
+        <li>
+          <a className="row" href={href('mehr', 'anlaesse')}>
+            <span className="row-main">
+              <span className="row-title">Postanschriften einsammeln</span>
+              <span className="row-sub">
+                {occasionCount === 0
+                  ? 'Für Einladungen und Weihnachtspost, mit Etikettendruck'
+                  : occasionCount === 1
+                    ? '1 Anlass'
+                    : `${occasionCount} Anlässe`}
               </span>
             </span>
             <span className="row-arrow" aria-hidden="true" />

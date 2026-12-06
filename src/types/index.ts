@@ -8,7 +8,7 @@
  * wird nichts übertragen, damit kein Gerät Daten des anderen beschädigt.
  */
 export const SCHEMA_VERSION = '2.2.0';
-export const APP_VERSION = '0.8.0';
+export const APP_VERSION = '0.9.0';
 
 export function schemaMajor(version: string | undefined): number {
   const major = parseInt((version || '1').split('.')[0], 10);
@@ -382,6 +382,42 @@ export interface SharedGroup {
   members?: Record<string, GroupMember>;
 }
 
+/** Antwort eines Empfängers auf die Bitte um seine Postanschrift */
+export interface OccasionAnswer {
+  /**
+   * `once`: einmalig für diesen Anlass genannt, bleibt beim Anlass.
+   * `confirmed`: Der Empfänger bestätigt die Anschrift, die er dauerhaft freigibt.
+   * `link`: Der Empfänger hält seine Anschrift künftig über einen Link aktuell.
+   */
+  mode: 'once' | 'confirmed' | 'link';
+  /** Die genannte Anschrift samt Namen (fehlt, wenn nur bestätigt wurde) */
+  address?: RemoteCard;
+  /** Zeitpunkt der Antwort (Millisekunden) */
+  at: number;
+}
+
+/** Ein Kontakt in einem Anlass */
+export interface OccasionEntry {
+  /** Geheimnis des persönlichen Links; fehlt, solange nicht gefragt wurde */
+  secret?: string;
+  askedAt?: string;
+  /** Bis wann der Link beantwortet werden kann */
+  expiresAt?: string;
+  revoked?: boolean;
+  answer?: OccasionAnswer;
+}
+
+/**
+ * Ein Anlass, für den Postanschriften eingesammelt werden, z. B.
+ * "Hochzeitseinladungen". Schlüssel in `entries` ist die Kennung des Kontakts.
+ */
+export interface Occasion {
+  id: string;
+  name: string;
+  createdAt: string;
+  entries: Record<string, OccasionEntry>;
+}
+
 export const LINK_SOURCE_ID = 'link';
 export const LINK_SOURCE_NAME = 'Karten per Link';
 
@@ -420,6 +456,8 @@ export interface AppState {
   follows?: Record<string, CardFollow>;
   /** Gemeinsame Listen, in denen ich stehe (Schlüssel: Fach der Mitgliederliste) */
   groups?: Record<string, SharedGroup>;
+  /** Anlässe, für die ich Postanschriften einsammle (ab App 0.9) */
+  occasions?: Record<string, Occasion>;
 }
 
 // --- Nachrichten zwischen zwei Geräten ---

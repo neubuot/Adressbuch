@@ -78,3 +78,11 @@ export function buildGroupLink(secret: string): string {
   url.hash = `/g/${secret}`;
   return url.toString();
 }
+
+/** Persönlicher Link, über den jemand seine Postanschrift für einen Anlass nennt */
+export function buildRequestLink(token: string): string {
+  const url = new URL(document.baseURI);
+  url.search = '';
+  url.hash = `/a/${token}`;
+  return url.toString();
+}

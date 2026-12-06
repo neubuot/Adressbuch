@@ -161,6 +161,49 @@ Jeder hält seinen Eintrag über die eigene Karte aktuell und kann die Liste jed
 verlassen. Auf Wunsch erscheinen die Mitglieder auch in deinen Kontakten. Eine Liste fasst
 höchstens 200 Mitglieder.
 
+### Postanschriften einsammeln
+
+Für Einladungen, Weihnachtspost oder den Vereinsbrief: **Mehr → Postanschriften einsammeln**
+(oder in der Kontaktliste **Auswählen** und dann **Postanschriften einsammeln**).
+
+1. Anlass benennen, zum Beispiel „Hochzeitseinladungen", und Kontakte auswählen.
+2. Die Liste zeigt je Kontakt den Stand: Anschrift freigegeben, Anschrift vorhanden, Anfrage
+   offen, für diesen Anlass bestätigt oder Anschrift fehlt.
+3. **Um Anschrift bitten** legt für die Person einen persönlichen Link an. Du schickst ihn
+   über **Link teilen** oder **Kopieren**. Auch bei vorhandener Anschrift kannst du gezielt
+   **um Bestätigung bitten**.
+4. Der Empfänger öffnet den Link auf dem Handy, ohne Installation und ohne Konto. Er sieht,
+   wer fragt und wofür, und trägt seine Anschrift ein.
+5. Die Antwort erscheint in der Liste, sobald du die App geöffnet hast. Von dort exportierst
+   du die vollständigen, ausgewählten Anschriften als CSV oder druckst Etiketten.
+
+Der Empfänger wählt selbst:
+
+- **Einmalig für diesen Anlass teilen:** Die Anschrift bleibt beim Anlass. Bei ihm wird
+  nichts angelegt, an deinem Kontakt ändert sich nichts.
+- **Künftig automatisch aktuell halten:** Die Anschrift kommt auf seine eigene Karte. Ist er
+  schon mit dir verbunden, wird sie dir dauerhaft freigegeben. Sonst erhältst du seinen Link
+  (siehe „Meine Karte als Link"), der immer den aktuellen Stand zeigt. Spätere Anlässe
+  verwenden dann die jeweils gültige Anschrift.
+
+Ein Link gilt 7 bis 90 Tage, lässt sich widerrufen und enthält selbst keine Angaben.
+
+### Adressetiketten drucken
+
+Aus einem Anlass oder aus der Mehrfachauswahl der Kontaktliste: **Adressetiketten drucken**.
+
+- Die Vorschau zeigt alle Etiketten. Einzelne Empfänger lassen sich abwählen. Bei wem Angaben
+  fehlen, steht darunter, für ihn wird nichts gedruckt.
+- Die Anschrift folgt der Schreibweise des Ziellandes. Das Land steht nur dabei, wenn die
+  Post ins Ausland geht.
+- Vorlagen für gängige A4-Bögen (70 × 36 mm, 63,5 × 38,1 mm, 99,1 × 38,1 mm) oder ein eigenes
+  Format mit Breite, Höhe, Zeilen, Spalten, Rändern und Abständen in Millimetern.
+- **Erstes freies Etikett** legt fest, wo auf dem ersten Bogen begonnen wird. So lässt sich
+  ein angebrochener Bogen weiterverwenden. Weitere Bögen beginnen bei Position eins.
+- Gedruckt wird über den Dialog des Browsers, dort geht auch „Als PDF speichern". Wichtig:
+  Skalierung 100 %, Kopf- und Fußzeilen aus. Drucke zuerst auf ein normales Blatt und halte
+  es gegen den Etikettenbogen.
+
 ### Mehrere eigene Geräte
 
 Dasselbe Adressbuch auf Handy und Rechner:
@@ -257,6 +300,8 @@ Unter **Mehr → Über diese App** stehen die Version, der Stand und das Datum, 
 | **Sicherung** | Verschlüsselt, mit Wiederherstellung auf einem anderen Gerät |
 | **Karte als Link** | Kontaktdaten als Link oder QR-Code, lesbar ohne die App, immer aktuell, einzeln zurückziehbar |
 | **Gemeinsame Listen** | Klasse, Verein, Hausgemeinschaft: Alle tragen sich selbst ein, niemand pflegt eine Tabelle |
+| **Postanschriften einsammeln** | Anlass anlegen, Kontakte über persönliche Links um ihre Anschrift bitten, Stand je Kontakt, CSV-Export |
+| **Adressetiketten** | Druckvorschau, A4-Vorlagen und eigenes Format in Millimetern, Startposition für angebrochene Bögen |
 | **Mehrere eigene Geräte** | Dasselbe Adressbuch auf Handy und Rechner, Abgleich direkt von Gerät zu Gerät |
 | **App** | Installierbar, offline nutzbar, helles und dunkles Farbschema |
 
@@ -315,6 +360,7 @@ Werden beim Bauen fest in die App übernommen. Vorlage: [.env.example](.env.exam
 | `SOURCEMAP` (Build) | `1` erzeugt Source-Maps. Ohne Angabe werden keine gebaut. |
 | `STATIC_DIR` (Dienst) | Ordner der gebauten App, Standard `../dist`; `off` schaltet die Auslieferung ab |
 | `BOX_DIR` (Dienst) | Ordner für die Fächer des Postfachs. Ohne Angabe liegen sie nur im Arbeitsspeicher und gehen beim Neustart verloren; `off` schaltet das Postfach ab |
+| `BOX_RATE` (Dienst) | Anfragen an das Postfach je Netzadresse und Minute (Standard 120) |
 | `VITE_BOX_URL` | Adresse des Postfachs, falls es nicht neben dem Vermittlungsdienst unter `/box` liegt |
 
 `GET /healthz` antwortet mit `ok` und eignet sich für die Überwachung.
@@ -573,6 +619,19 @@ Wer gerade verbunden ist, steht nicht im Adressbuch. Das weiß nur das einzelne 
   sich nicht entfernen. Ein zurückgezogener Link zeigt nichts mehr, was jemand schon
   übernommen hat, bleibt aber bei ihm. Einträge, die länger als 180 Tage niemand erneuert,
   verfallen. Die Umsetzung ist von niemandem außer dem Autor geprüft.
+- **Postanschriften einsammeln:** Jeder Empfänger bekommt einen Link mit eigenem Geheimnis.
+  Daraus entstehen zwei Fächer beim Vermittlungsdienst. Im ersten liegt die Anfrage (wer
+  fragt, wofür, bis wann), signiert mit dem Geräteschlüssel des Fragenden. Im zweiten legt
+  der Gast seine Antwort ab. Sie ist zusätzlich für den öffentlichen Schlüssel des Fragenden
+  verschlüsselt (Einmalschlüssel des Gastes, ECDH über P-256, HKDF, AES-256-GCM): Lesen kann
+  sie nur das Gerät des Fragenden und seine gekoppelten Geräte. Wer den Link später in die
+  Hände bekommt, sieht Namen und Anlass der Anfrage und kann eine neue Antwort ablegen, die
+  abgegebene Anschrift aber nicht lesen. Eine Antwort ist nicht signiert, denn ein Gast hat
+  keinen Schlüssel. Dass sie von der gemeinten Person stammt, hängt deshalb daran, dass du
+  den Link nur ihr schickst. Der Dienst sieht Zeitpunkte und Netzadressen. Nach dem Ablauf
+  oder Widerruf nimmt die Gastseite nichts mehr an, und die App übernimmt keine Antwort mehr.
+  Einmalige Antworten liegen danach nur noch im Adressbuch des Fragenden beim Anlass. Die
+  verschlüsselten Fächer verfallen beim Dienst nach 180 Tagen.
 - **Nur Karten gehen über das Postfach.** Verbinden, Vorstellen und das Hinterlegen bei
   Vertrauten brauchen weiterhin beide Geräte gleichzeitig.
 - **Mehrere eigene Geräte:** Beim Koppeln gehen der private Geräteschlüssel und das ganze
