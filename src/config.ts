@@ -62,3 +62,19 @@ export function buildInviteLink(code: string): string {
   url.hash = `/verbinden/${code}`;
   return url.toString();
 }
+
+/** Link, unter dem jemand meine Karte ansehen kann. Der Teil hinter # erreicht keinen Server. */
+export function buildCardLink(token: string): string {
+  const url = new URL(document.baseURI);
+  url.search = '';
+  url.hash = `/k/${token}`;
+  return url.toString();
+}
+
+/** Einladungslink zu einer gemeinsamen Liste */
+export function buildGroupLink(secret: string): string {
+  const url = new URL(document.baseURI);
+  url.search = '';
+  url.hash = `/g/${secret}`;
+  return url.toString();
+}

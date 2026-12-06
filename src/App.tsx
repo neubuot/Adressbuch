@@ -33,6 +33,11 @@ const HelpRecoverView = lazy(() => import('./views/TrustViews').then((m) => ({ d
 const RecoverView = lazy(() => import('./views/TrustViews').then((m) => ({ default: m.RecoverView })));
 const DevicesView = lazy(() => import('./views/DeviceViews').then((m) => ({ default: m.DevicesView })));
 const PairView = lazy(() => import('./views/DeviceViews').then((m) => ({ default: m.PairView })));
+const LinksView = lazy(() => import('./views/LinkViews').then((m) => ({ default: m.LinksView })));
+const LinkCardView = lazy(() => import('./views/LinkViews').then((m) => ({ default: m.LinkCardView })));
+const GroupsView = lazy(() => import('./views/GroupViews').then((m) => ({ default: m.GroupsView })));
+const GroupView = lazy(() => import('./views/GroupViews').then((m) => ({ default: m.GroupView })));
+const GroupJoinView = lazy(() => import('./views/GroupViews').then((m) => ({ default: m.GroupJoinView })));
 const NetCheckView = lazy(() => import('./views/NetCheckView').then((m) => ({ default: m.NetCheckView })));
 
 function buildAppTitle(firstName: string | undefined, lastName: string | undefined): string {
@@ -55,7 +60,7 @@ const NAV: Array<{ id: NavId; label: string; segments: string[] }> = [
 function navOf(route: string[]): NavId {
   if (route[0] === 'karte') return 'karte';
   if (route[0] === 'aktuelles' || route[0] === 'vorstellung') return 'aktuelles';
-  if (route[0] === 'mehr') return 'mehr';
+  if (route[0] === 'mehr' || route[0] === 'g') return 'mehr';
   return 'kontakte';
 }
 
@@ -82,6 +87,8 @@ function renderView(route: string[]): React.ReactNode {
       return second ? <IntroAcceptView key={second} fingerprint={second} /> : <NewsView />;
     case 'karte':
       return <MyCardView />;
+    case 'g':
+      return <GroupJoinView key={second ?? ''} secret={second} />;
     case 'wiederherstellen':
       return <RecoverView />;
     case 'mehr':
@@ -94,6 +101,8 @@ function renderView(route: string[]): React.ReactNode {
       if (second === 'verbindung') return <NetCheckView />;
       if (second === 'vertraute') return <TrustView />;
       if (second === 'geraete') return <DevicesView />;
+      if (second === 'links') return <LinksView />;
+      if (second === 'listen') return third ? <GroupView key={third} groupId={third} /> : <GroupsView />;
       return <MoreView />;
     default:
       return (
@@ -175,6 +184,16 @@ function AppContent() {
     !appState.myCard.lastName &&
     Object.keys(appState.connections).length === 0;
   const restoring = route[0] === 'mehr' && route[1] === 'sicherung';
+  if (route[0] === 'k') {
+    // Die Karte hinter einem Link: für alle lesbar, auch ohne eigenes Adressbuch
+    return (
+      <main className="shell-main" id="inhalt">
+        <Suspense fallback={<p className="muted">Wird geladen …</p>}>
+          <LinkCardView key={route[1] ?? ''} token={route[1]} />
+        </Suspense>
+      </main>
+    );
+  }
   if (route[0] === 'koppeln') {
     // Koppeln mit einem anderen eigenen Gerät: ohne Navigation, denn das
     // Adressbuch dieses Geräts wird dabei ersetzt
@@ -200,6 +219,7 @@ function AppContent() {
     return (
       <OnboardingView
         invited={route[0] === 'verbinden' && !!route[1]}
+        listInvite={route[0] === 'g' && !!route[1]}
         onDone={() => setOnboarded(true)}
       />
     );

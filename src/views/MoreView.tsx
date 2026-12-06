@@ -26,6 +26,8 @@ export const MoreView: React.FC = () => {
   };
   const lastBackup = getLastBackupAt();
   const tagCount = Object.keys(appState.tags ?? {}).length;
+  const linkCount = Object.keys(appState.links ?? {}).length;
+  const groupCount = Object.keys(appState.groups ?? {}).length;
   const contactCount = Object.keys(appState.connections).length;
   const duplicateCount = useMemo(
     () => findDuplicates(appState.connections ?? {}, appState.notDuplicates).length,
@@ -61,6 +63,36 @@ export const MoreView: React.FC = () => {
                 {appState.trust
                   ? `${Object.keys(appState.trust.members).length} Vertraute, ${appState.trust.threshold} müssen helfen`
                   : 'Nicht eingerichtet'}
+              </span>
+            </span>
+            <span className="row-arrow" aria-hidden="true" />
+          </a>
+        </li>
+        <li>
+          <a className="row" href={href('mehr', 'links')}>
+            <span className="row-main">
+              <span className="row-title">Meine Karte als Link</span>
+              <span className="row-sub">
+                {linkCount === 0
+                  ? 'Kontaktdaten weitergeben, auch an Menschen ohne diese App'
+                  : linkCount === 1
+                    ? '1 Link'
+                    : `${linkCount} Links`}
+              </span>
+            </span>
+            <span className="row-arrow" aria-hidden="true" />
+          </a>
+        </li>
+        <li>
+          <a className="row" href={href('mehr', 'listen')}>
+            <span className="row-main">
+              <span className="row-title">Gemeinsame Listen</span>
+              <span className="row-sub">
+                {groupCount === 0
+                  ? 'Für Klasse, Verein oder Hausgemeinschaft'
+                  : groupCount === 1
+                    ? '1 Liste'
+                    : `${groupCount} Listen`}
               </span>
             </span>
             <span className="row-arrow" aria-hidden="true" />
