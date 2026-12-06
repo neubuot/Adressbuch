@@ -20,6 +20,8 @@ import {
   type CardFollow,
   type CardLink,
   type GroupMember,
+  type Occasion,
+  type OccasionAnswer,
   type SharedGroup,
   type AddressCard,
   type AppState,
@@ -1366,6 +1368,82 @@ export class AutomergeStore {
     });
   }
 
+  // --- Anlässe: Postanschriften einsammeln ---
+
+  async addOccasion(occasion: Occasion): Promise<void> {
+    await this.change(`Anlass ${occasion.id} angelegt`, (doc) => {
+      if (!doc.occasions) doc.occasions = {};
+      doc.occasions[occasion.id] = plain(occasion);
+    });
+  }
+
+  async addOccasionContacts(id: string, connectionIds: string[]): Promise<void> {
+    if (!this.doc.occasions?.[id]) return;
+    await this.change(`Kontakte zum Anlass ${id} hinzugefügt`, (doc) => {
+      const occasion = doc.occasions?.[id];
+      if (!occasion) return;
+      for (const connectionId of connectionIds) {
+        if (doc.connections[connectionId] && !occasion.entries[connectionId]) occasion.entries[connectionId] = {};
+      }
+    });
+  }
+
+  async removeOccasionContact(id: string, connectionId: string): Promise<void> {
+    if (!this.doc.occasions?.[id]?.entries[connectionId]) return;
+    await this.change(`Kontakt aus dem Anlass ${id} entfernt`, (doc) => {
+      const occasion = doc.occasions?.[id];
+      if (occasion) delete occasion.entries[connectionId];
+    });
+  }
+
+  /** Hält fest, dass ein persönlicher Link für den Kontakt angelegt wurde */
+  async askOccasion(id: string, connectionId: string, secret: string, expiresAt: string): Promise<void> {
+    if (!this.doc.occasions?.[id]?.entries[connectionId]) return;
+    await this.change(`Anschrift für den Anlass ${id} erbeten`, (doc) => {
+      const entry = doc.occasions?.[id]?.entries[connectionId];
+      if (!entry) return;
+      entry.secret = secret;
+      entry.askedAt = new Date().toISOString();
+      entry.expiresAt = expiresAt;
+      if (entry.revoked) delete entry.revoked;
+      // Eine neue Bitte gilt der aktuellen Anschrift: Die frühere Antwort zählt nicht mehr
+      if (entry.answer) delete entry.answer;
+    });
+  }
+
+  async revokeOccasionRequest(id: string, connectionId: string): Promise<void> {
+    const entry = this.doc.occasions?.[id]?.entries[connectionId];
+    if (!entry || entry.revoked) return;
+    await this.change(`Anfrage im Anlass ${id} widerrufen`, (doc) => {
+      const target = doc.occasions?.[id]?.entries[connectionId];
+      if (target) target.revoked = true;
+    });
+  }
+
+  /** Übernimmt eine Antwort. Eine ältere Antwort ersetzt keine neuere. */
+  async setOccasionAnswer(id: string, connectionId: string, answer: OccasionAnswer): Promise<boolean> {
+    const entry = this.doc.occasions?.[id]?.entries[connectionId];
+    if (!entry || entry.revoked) return false;
+    if (entry.answer && entry.answer.at >= answer.at) return false;
+    await this.change(`Antwort im Anlass ${id} erhalten`, (doc) => {
+      const target = doc.occasions?.[id]?.entries[connectionId];
+      if (!target) return;
+      target.answer = {
+        mode: answer.mode,
+        at: answer.at,
+        ...(answer.address ? { address: sanitizeRemoteCard(answer.address) } : {}),
+      };
+    });
+    return true;
+  }
+
+  async removeOccasion(id: string): Promise<void> {
+    if (!this.doc.occasions?.[id]) return;
+    await this.change(`Anlass ${id} gelöscht`, (doc) => {
+      if (doc.occasions) delete doc.occasions[id];
+    });
+  }
+
   /**
    * Legt Karten aus einer Quelle ab, die sich von selbst aktuell hält (Link
    * oder gemeinsame Liste). Eine Karte, die es aus dieser Quelle schon
@@ -1374,7 +1452,7 @@ export class AutomergeStore {
    */
   async upsertSourceCards(
     source: Pick<ImportSource, 'id' | 'kind' | 'name'>,
-    cards: Array<{ externalId: string; card: RemoteCard }>
+    cards: Array<{ externalId: string; card: RemoteCard; targetId?: string }>
   ): Promise<ImportResult> {
     const targets = new Map<string, string>();
     for (const connection of Object.values(this.doc.connections)) {
@@ -1385,7 +1463,10 @@ export class AutomergeStore {
     const items: ImportItem[] = [];
     cards.forEach((entry, index) => {
       const card = sanitizeRemoteCard(entry.card);
-      const targetId = targets.get(entry.externalId);
+      // Gibt es die Karte aus dieser Quelle noch nicht, kann sie an einen
+      // bestimmten vorhandenen Kontakt gehängt werden (z. B. den, der gefragt wurde)
+      const wanted = entry.targetId && this.doc.connections[entry.targetId] ? entry.targetId : undefined;
+      const targetId = targets.get(entry.externalId) ?? wanted;
       if (targetId) {
         // Unverändert? Dann nichts schreiben
         const existing = this.doc.connections[targetId]?.records?.[recordKey(source.id, entry.externalId)];
@@ -1393,7 +1474,8 @@ export class AutomergeStore {
       }
       items.push({ index, contact: { card }, externalId: entry.externalId, targetId });
     });
-    return this.applyImport(source, items, { dataOrigin: source.name });
+    // Eine Karte per Link stammt von der Person selbst: Sie geht anderen Importquellen vor
+    return this.applyImport(source, items, { dataOrigin: source.name, ...(source.kind === 'link' ? { leading: true } : {}) });
   }
 
   async clearActivity(): Promise<void> {

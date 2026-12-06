@@ -38,6 +38,10 @@ const LinkCardView = lazy(() => import('./views/LinkViews').then((m) => ({ defau
 const GroupsView = lazy(() => import('./views/GroupViews').then((m) => ({ default: m.GroupsView })));
 const GroupView = lazy(() => import('./views/GroupViews').then((m) => ({ default: m.GroupView })));
 const GroupJoinView = lazy(() => import('./views/GroupViews').then((m) => ({ default: m.GroupJoinView })));
+const OccasionsView = lazy(() => import('./views/OccasionViews').then((m) => ({ default: m.OccasionsView })));
+const OccasionView = lazy(() => import('./views/OccasionViews').then((m) => ({ default: m.OccasionView })));
+const RequestView = lazy(() => import('./views/RequestView').then((m) => ({ default: m.RequestView })));
+const LabelsView = lazy(() => import('./views/LabelsView').then((m) => ({ default: m.LabelsView })));
 const NetCheckView = lazy(() => import('./views/NetCheckView').then((m) => ({ default: m.NetCheckView })));
 
 function buildAppTitle(firstName: string | undefined, lastName: string | undefined): string {
@@ -87,6 +91,8 @@ function renderView(route: string[]): React.ReactNode {
       return second ? <IntroAcceptView key={second} fingerprint={second} /> : <NewsView />;
     case 'karte':
       return <MyCardView />;
+    case 'etiketten':
+      return <LabelsView />;
     case 'g':
       return <GroupJoinView key={second ?? ''} secret={second} />;
     case 'wiederherstellen':
@@ -102,6 +108,7 @@ function renderView(route: string[]): React.ReactNode {
       if (second === 'vertraute') return <TrustView />;
       if (second === 'geraete') return <DevicesView />;
       if (second === 'links') return <LinksView />;
+      if (second === 'anlaesse') return third ? <OccasionView key={third} occasionId={third} /> : <OccasionsView />;
       if (second === 'listen') return third ? <GroupView key={third} groupId={third} /> : <GroupsView />;
       return <MoreView />;
     default:
@@ -190,6 +197,16 @@ function AppContent() {
       <main className="shell-main" id="inhalt">
         <Suspense fallback={<p className="muted">Wird geladen …</p>}>
           <LinkCardView key={route[1] ?? ''} token={route[1]} />
+        </Suspense>
+      </main>
+    );
+  }
+  if (route[0] === 'a') {
+    // Bitte um eine Postanschrift: für den Gast, auch ohne eigenes Adressbuch
+    return (
+      <main className="shell-main" id="inhalt">
+        <Suspense fallback={<p className="muted">Wird geladen …</p>}>
+          <RequestView key={route[1] ?? ''} token={route[1]} />
         </Suspense>
       </main>
     );

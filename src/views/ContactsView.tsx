@@ -12,6 +12,7 @@ import { contactName, contactState, contactSubtitle } from '../model/contact';
 import { getLastBackupAt } from '../io/backup';
 import { store } from '../store/automerge-store';
 import { isOnline } from '../store/presence';
+import { openLabels, startOccasionWith } from '../labels/job';
 import { deleteCustody } from '../trust/custody';
 import { ConfirmDialog } from '../ui/Dialog';
 
@@ -293,6 +294,22 @@ export const ContactsView: React.FC = () => {
                   </select>
                 </>
               )}
+              <button
+                type="button"
+                className="btn"
+                disabled={selected.length === 0 || busy}
+                onClick={() => startOccasionWith(selected)}
+              >
+                Postanschriften einsammeln
+              </button>
+              <button
+                type="button"
+                className="btn"
+                disabled={selected.length === 0 || busy}
+                onClick={() => openLabels({ ids: selected })}
+              >
+                Adressetiketten drucken
+              </button>
               <button
                 type="button"
                 className="btn btn-danger"
