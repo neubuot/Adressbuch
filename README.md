@@ -8,7 +8,8 @@ Jeder pflegt nur seine **eigene Karte** und legt für jeden Kontakt einzeln fest
 davon sehen darf. Ändert jemand seine Nummer oder Adresse, steht sie bei allen verbundenen
 Kontakten automatisch richtig. Die Daten gehen direkt von Gerät zu Gerät.
 
-- [Anleitung für Nutzer](#anleitung-für-nutzer)
+- [Bedienungsanleitung (ausführlich)](docs/Bedienungsanleitung.md)
+- [Anleitung für Nutzer (Kurzfassung)](#anleitung-für-nutzer)
 - [Was die App kann](#was-die-app-kann)
 - [Betrieb: was man braucht, um die App bereitzustellen](#betrieb)
 - [Entwicklung](#entwicklung)
@@ -18,6 +19,9 @@ Kontakten automatisch richtig. Die Daten gehen direkt von Gerät zu Gerät.
 ---
 
 ## Anleitung für Nutzer
+
+Die ausführliche Fassung mit allen Funktionen steht in der
+[Bedienungsanleitung](docs/Bedienungsanleitung.md).
 
 Diese Anleitung setzt voraus, dass jemand die App für dich bereitgestellt hat und du die
 Adresse kennst (z. B. `https://adressbuch.example.org`). Du brauchst nur einen aktuellen
