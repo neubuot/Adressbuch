@@ -13,6 +13,7 @@ import { NewsView } from './views/NewsView';
 import { countUnseen, getActivitySeenAt } from './model/activity';
 import { OnboardingView } from './views/OnboardingView';
 import { Page } from './ui/Page';
+import { InviteFriends } from './ui/InviteFriends';
 import './styles/tokens.css';
 import './styles/app.css';
 
@@ -256,6 +257,7 @@ function AppContent() {
       </a>
       <header className="shell-head">
         <h1 className="app-title">{appTitle}</h1>
+        <InviteFriends />
       </header>
       <nav className="nav" aria-label="Hauptnavigation">
         {NAV.map((item) => (
