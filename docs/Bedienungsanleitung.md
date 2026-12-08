@@ -1,0 +1,503 @@
+# Bedienungsanleitung P2P Adressbuch
+
+Stand: App-Version 0.9.1 (Dezember 2026)
+
+Das P2P Adressbuch ist ein Adressbuch, das sich selbst aktuell hält. Jeder pflegt nur seine
+eigene Kontaktkarte und legt für jeden Kontakt fest, was dieser davon sehen darf. Ändert
+jemand seine Nummer oder Adresse, steht sie bei allen verbundenen Kontakten von selbst richtig.
+
+Es gibt kein Konto und kein Passwort für die Anmeldung. Dein Adressbuch liegt nur auf deinen
+eigenen Geräten. Die Daten gehen direkt von Gerät zu Gerät.
+
+## Inhalt
+
+1. [Erste Schritte](#1-erste-schritte)
+2. [Aufbau der App](#2-aufbau-der-app)
+3. [Meine Karte ausfüllen](#3-meine-karte-ausfüllen)
+4. [Einen Kontakt verbinden](#4-einen-kontakt-verbinden)
+5. [Freigaben: Wer sieht was von mir?](#5-freigaben-wer-sieht-was-von-mir)
+6. [Mit Kontakten arbeiten](#6-mit-kontakten-arbeiten)
+7. [Aktuelles: Änderungen, Geburtstage, Vorstellungen](#7-aktuelles-änderungen-geburtstage-vorstellungen)
+8. [Freunde einladen](#8-freunde-einladen)
+9. [Kontakte einander vorstellen](#9-kontakte-einander-vorstellen)
+10. [Meine Karte als Link](#10-meine-karte-als-link)
+11. [Gemeinsame Listen](#11-gemeinsame-listen)
+12. [Postanschriften einsammeln](#12-postanschriften-einsammeln)
+13. [Adressetiketten drucken](#13-adressetiketten-drucken)
+14. [Vorhandene Kontakte übernehmen und exportieren](#14-vorhandene-kontakte-übernehmen-und-exportieren)
+15. [Mehrere eigene Geräte](#15-mehrere-eigene-geräte)
+16. [Daten sichern und wiederherstellen](#16-daten-sichern-und-wiederherstellen)
+17. [Wiederherstellung über Vertraute](#17-wiederherstellung-über-vertraute)
+18. [Einstellungen](#18-einstellungen)
+19. [Wenn etwas nicht klappt](#19-wenn-etwas-nicht-klappt)
+20. [Was mit deinen Daten geschieht](#20-was-mit-deinen-daten-geschieht)
+21. [Häufige Fragen](#21-häufige-fragen)
+
+---
+
+## 1. Erste Schritte
+
+### Was du brauchst
+
+- Ein Handy, Tablet oder einen Computer mit aktuellem Browser (Chrome, Edge, Safari oder Firefox).
+- Die Adresse des Adressbuchs, zum Beispiel `https://adr.sendlabs.de`.
+- Internet, wenn du dich mit anderen verbindest oder Änderungen austauschst. Lesen und
+  Bearbeiten geht auch ohne.
+
+### Das Adressbuch öffnen
+
+1. Öffne die Adresse im Browser.
+2. Trag deinen Vor- und Nachnamen ein und tippe auf **Fertig**.
+
+Das ist alles. Telefon, Adresse und die übrigen Angaben ergänzt du später unter **Meine Karte**.
+
+Beim ersten Start gibt es außerdem drei Wege für alle, die schon ein Adressbuch haben:
+
+- **Ich habe schon ein Adressbuch und möchte eine Sicherung wiederherstellen** (siehe
+  [Abschnitt 16](#16-daten-sichern-und-wiederherstellen))
+- **Ich nutze die App schon auf einem anderen Gerät und möchte dieses Gerät koppeln** (siehe
+  [Abschnitt 15](#15-mehrere-eigene-geräte))
+- **Ich habe Vertraute festgelegt und möchte mein Adressbuch über sie zurückholen** (siehe
+  [Abschnitt 17](#17-wiederherstellung-über-vertraute))
+
+### Als App installieren (empfohlen)
+
+Installiert liegt das Adressbuch wie jede andere App auf dem Startbildschirm und
+funktioniert auch ohne Internet.
+
+- **Android (Chrome):** Unter **Mehr** auf **Installieren** tippen. Alternativ im Browsermenü
+  (⋮) „App installieren“ wählen.
+- **iPhone und iPad (Safari):** Unten auf **Teilen** tippen (das Quadrat mit dem Pfeil nach
+  oben), dann **Zum Home-Bildschirm** und **Hinzufügen**.
+- **Computer (Chrome, Edge):** Unter **Mehr** auf **Installieren** klicken oder das
+  Installationssymbol rechts in der Adresszeile verwenden.
+
+> **Wichtig:** Dein Adressbuch liegt nur auf diesem Gerät. Lege gleich am Anfang eine
+> Sicherung an ([Abschnitt 16](#16-daten-sichern-und-wiederherstellen)).
+
+---
+
+## 2. Aufbau der App
+
+Die App hat vier Bereiche. Auf dem Handy stehen sie unten, am Computer links.
+
+| Bereich | Was du dort findest |
+| --- | --- |
+| **Kontakte** | Alle Kontakte mit Suche, Tags und Mehrfachauswahl, dazu **Kontakt verbinden** |
+| **Aktuelles** | Was sich bei deinen Kontakten geändert hat, Geburtstage, lange nicht gesprochen, Vorstellungen |
+| **Meine Karte** | Deine eigenen Angaben, die du anderen freigeben kannst |
+| **Mehr** | Sicherung, Geräte, Links, Listen, Anschriften, Import und Export, Einstellungen |
+
+Oben rechts steht in jeder Ansicht der orange Knopf **Freunde einladen**
+([Abschnitt 8](#8-freunde-einladen)).
+
+---
+
+## 3. Meine Karte ausfüllen
+
+Unter **Meine Karte** pflegst du deine eigenen Angaben. Nur diese Karte kannst du anderen
+freigeben. Die Angaben sind in Gruppen geordnet:
+
+- **Name und Anrede:** Anrede, Titel, Vorname, Nachname, Spitzname
+- **Telefon, E-Mail und Internet:** Mobil, E-Mail privat und geschäftlich, Telefon
+  geschäftlich, Fax, Webseite, LinkedIn, Xing, GitHub
+- **Adresse:** Straße, Hausnummer, PLZ, Ort, Bundesland, Land
+- **Beruf und Organisation:** Organisation, Position, Abteilung
+- **Weitere Angaben:** zum Beispiel Geburtsdatum, Geburtsort, Sprache
+
+Fülle nur aus, was du auch weitergeben möchtest. Was du speicherst, erhalten deine Kontakte
+automatisch, aber nur die Felder, die du ihnen freigegeben hast. Die App meldet dann
+„Gespeichert. Deine Kontakte erhalten die Änderung automatisch.“
+
+---
+
+## 4. Einen Kontakt verbinden
+
+Eine Verbindung ist der Kern des Adressbuchs. Danach hält jeder von euch seine Angaben beim
+anderen selbst aktuell. Beide brauchen die App und Internet. Am einfachsten sitzt ihr
+nebeneinander, es geht aber auch aus der Ferne.
+
+### Du lädst ein
+
+1. Tippe auf **Kontakte → Kontakt verbinden** (oder **Freunde einladen → Einladen und gleich
+   verbinden**).
+2. Wähle, was die andere Person von dir sehen darf, zum Beispiel **Nur Name und Telefon**,
+   **Privat** oder **Beruflich**, und tippe auf **Weiter: Code zeigen**.
+3. Die andere Person scannt den QR-Code mit ihrer Handykamera. Ist sie nicht in der Nähe,
+   tippe auf **Link teilen** und schick ihr den Link per Nachricht oder E-Mail. Am Telefon
+   kannst du auch den achtstelligen **Code zum Eintippen** vorlesen.
+
+### Du wurdest eingeladen
+
+1. Scanne den Code mit der Kamera oder öffne den Link. Wer die App noch nicht hat, nennt kurz
+   seinen Namen.
+2. Wähle, was die andere Person von dir sehen darf, und tippe auf **Verbinden**.
+3. Ohne Link: **Kontakte → Kontakt verbinden → Ich habe einen Code** und den Code eintippen.
+
+Lasst beide die Seite geöffnet, bis **Verbunden** erscheint. Das dauert meist nur einen
+Augenblick.
+
+> **Gut zu wissen:** Änderungen gehen direkt von Gerät zu Gerät, wenn ihr beide die App offen
+> habt. Ist die andere Person gerade nicht da, steht beim Kontakt „Wartet auf Verbindung“.
+> Die Änderung wartet dann verschlüsselt im **Postfach** und kommt an, sobald die andere
+> Person die App öffnet.
+
+---
+
+## 5. Freigaben: Wer sieht was von mir?
+
+Für jeden Kontakt legst du einzeln fest, welche Felder deiner Karte er sieht.
+
+### Vorlagen
+
+| Vorlage | Was der Kontakt sieht |
+| --- | --- |
+| **Nur Name und Telefon** | Vorname, Nachname und Mobilnummer |
+| **Privat** | Name, Mobil, private E-Mail, Adresse und Geburtstag |
+| **Beruflich** | Name mit Titel, Organisation, geschäftliche E-Mail und Telefon |
+| **Alles** | Alle Angaben deiner Karte |
+| Eigene Auswahl | Genau die Felder, die du ankreuzt |
+
+### Freigabe ansehen, ändern oder widerrufen
+
+Öffne den Kontakt. Unter **Was … von mir sieht** steht genau, was diese Person von dir sieht.
+
+- **Freigabe ändern:** andere Vorlage oder andere Felder wählen.
+- **Freigabe widerrufen:** Die Person sieht danach nichts mehr von dir.
+
+Ehrlich gesagt: Was jemand schon gesehen, abgeschrieben oder ins eigene Telefonbuch
+übernommen hat, lässt sich nicht zurückholen. Ein Widerruf wirkt für die Zukunft.
+
+### Freigabe auf Zeit
+
+Unter **Freigabe ändern** legst du bei **Wie lange?** fest, dass die Freigabe nach einem
+Tag, einer Woche, einem Monat oder an einem bestimmten Datum endet. Das passt zum Beispiel
+für Handwerker oder eine Reisegruppe. Danach sieht die Person nur noch deinen Namen oder gar
+nichts mehr. Ihre App entfernt die Angaben von selbst, auch wenn ihr gerade nicht verbunden
+seid.
+
+---
+
+## 6. Mit Kontakten arbeiten
+
+### Suchen und filtern
+
+Unter **Kontakte** suchst du über alle Felder: Name, Ort, Nummer (in jeder Schreibweise) und
+deine Notizen. Mit den Tags darunter filterst du die Liste, zum Beispiel nach „Familie“ oder
+„Verein“.
+
+### Einen Kontakt öffnen
+
+Ein Tipp auf den Namen öffnet den Kontakt. Dort findest du:
+
+- **Angaben:** was die Person dir freigegeben hat, mit direkten Aktionen wie **Anrufen**,
+  E-Mail schreiben oder Adresse in der Karten-App öffnen.
+- **Ins Telefonbuch übernehmen:** speichert den Kontakt als vCard im Telefonbuch des Geräts.
+- **Was … von mir sieht:** deine Freigabe für diese Person ([Abschnitt 5](#5-freigaben-wer-sieht-was-von-mir)).
+- **Meine Notizen · nur für mich:** Notizen, „Zuletzt gesprochen am“, „Kennengelernt über“
+  und ähnliches. Diese Angaben gehen nie an deine Kontakte.
+- **Tags:** Kontakte ordnen, zum Beispiel „Familie“, „Verein“, „Kunden“.
+- **Verlauf:** wann ihr euch verbunden und zuletzt abgeglichen habt.
+
+### Mehrere Kontakte auf einmal
+
+In der Kontaktliste auf **Auswählen** tippen und Kontakte ankreuzen. Für die Auswahl gibt es
+**Tag vergeben …**, **Tag entfernen …**, **Postanschriften einsammeln**,
+**Adressetiketten drucken** und **Löschen**.
+
+### Kontakt entfernen
+
+Im Kontakt ganz unten auf **Kontakt entfernen** (bei verbundenen Kontakten) oder
+**Eintrag löschen** (bei nicht verbundenen Einträgen). Der Eintrag und deine Notizen dazu
+werden aus deinem Adressbuch gelöscht.
+
+---
+
+## 7. Aktuelles: Änderungen, Geburtstage, Vorstellungen
+
+Unter **Aktuelles** siehst du auf einen Blick:
+
+- **Änderungen:** zum Beispiel „Anna hat die Mobilnummer geändert“, mit altem und neuem Wert.
+  Die Liste lässt sich leeren. Die Angaben deiner Kontakte bleiben dabei unverändert.
+- **Geburtstage in den nächsten 30 Tagen**
+- **Lange nicht gesprochen:** Kontakte, bei denen „Zuletzt gesprochen am“ weit zurückliegt.
+- **Vorstellungen:** wenn dich jemand einem anderen Kontakt vorstellen möchte
+  ([Abschnitt 9](#9-kontakte-einander-vorstellen)).
+
+---
+
+## 8. Freunde einladen
+
+Je mehr deiner Kontakte mitmachen, desto seltener stimmt eine Nummer oder Adresse nicht mehr.
+Tippe dazu oben rechts auf den orangen Knopf **Freunde einladen**. Die App fragt, wie du
+einladen möchtest:
+
+- **Nur die App empfehlen:** Du schickst einen Link zur App, als Nachricht, kopiert oder als
+  QR-Code. Es gehen keine Angaben von dir mit, und ihr seid danach nicht verbunden. Wer den
+  Link öffnet, legt sein eigenes Adressbuch an.
+- **Einladen und gleich verbinden:** Es geht weiter wie unter
+  [Abschnitt 4](#4-einen-kontakt-verbinden). Die Person erhält deine Kontaktdaten und hält
+  ihre eigenen bei dir aktuell. Du legst im nächsten Schritt fest, was sie von dir sieht.
+
+---
+
+## 9. Kontakte einander vorstellen
+
+Du kennst zwei Personen, die sich noch nicht kennen? Öffne einen der beiden Kontakte, wähle
+**Jemandem vorstellen** und dann die andere Person.
+
+Beide finden die Vorstellung unter **Aktuelles** und können sie annehmen oder ablehnen.
+Stimmen beide zu, werden sie direkt miteinander verbunden, ohne Code und ohne sich zu treffen.
+
+- Weitergegeben wird nur der Name der jeweils anderen Person, so wie er bei dir steht.
+- Was die beiden voneinander sehen, legt jeder beim Annehmen selbst fest.
+- Lehnt jemand ab, erfährt das niemand. Eine unbeantwortete Vorstellung verfällt nach 30 Tagen.
+- Du musst mit beiden je einmal gleichzeitig online sein, damit die Vorstellung ankommt.
+
+---
+
+## 10. Meine Karte als Link
+
+Für alle, die die App nicht nutzen: **Mehr → Meine Karte als Link**. Du wählst, was der Link
+zeigt, und gibst ihn als Link oder QR-Code weiter, etwa in der E-Mail-Signatur, auf der
+Visitenkarte oder auf einem Aushang.
+
+- Wer den Link öffnet, sieht deine Angaben immer aktuell und kann sie mit einem Tipp ins
+  Telefonbuch übernehmen. Eine Anmeldung oder die App braucht es dafür nicht.
+- Wer die App nutzt, kann die Karte in sein Adressbuch übernehmen. Der Eintrag bleibt dann
+  von selbst aktuell.
+- Du kannst mehrere Links mit unterschiedlichen Angaben anlegen und jeden einzeln
+  zurückziehen. Danach zeigt er nichts mehr.
+
+> **Achtung:** Jeder, der den Link hat, kann ihn lesen und weitergeben. Nimm nur auf, was du
+> auch auf eine Visitenkarte drucken würdest.
+
+---
+
+## 11. Gemeinsame Listen
+
+Für Klasse, Verein, Hausgemeinschaft oder Familie: **Mehr → Gemeinsame Listen**.
+
+1. Liste anlegen, Namen vergeben und wählen, was die anderen von dir sehen.
+2. Den Einladungslink an alle geben, die dazugehören.
+3. Wer den Link öffnet, trägt sich selbst ein und wählt, was die anderen von ihm sehen.
+
+Jeder hält seinen Eintrag über die eigene Karte aktuell und kann die Liste jederzeit
+verlassen. Niemand muss eine Tabelle pflegen. Auf Wunsch erscheinen die Mitglieder auch in
+deinen Kontakten. Eine Liste fasst höchstens 200 Mitglieder.
+
+---
+
+## 12. Postanschriften einsammeln
+
+Für Einladungen, Weihnachtspost oder den Vereinsbrief: **Mehr → Postanschriften einsammeln**
+oder in der Kontaktliste **Auswählen** und dann **Postanschriften einsammeln**.
+
+1. Anlass benennen, zum Beispiel „Hochzeitseinladungen“, und Kontakte auswählen.
+2. Die Liste zeigt je Kontakt den Stand: Anschrift freigegeben, Anschrift vorhanden, Anfrage
+   offen, für diesen Anlass bestätigt oder Anschrift fehlt.
+3. **Um Anschrift bitten** legt für die Person einen persönlichen Link an. Du schickst ihn
+   über **Link teilen** oder **Kopieren**. Ist eine Anschrift schon vorhanden, kannst du
+   gezielt **um Bestätigung bitten**.
+4. Der Empfänger öffnet den Link auf dem Handy, ohne Installation und ohne Konto. Er sieht,
+   wer fragt und wofür, und trägt seine Anschrift ein.
+5. Die Antwort erscheint in der Liste, sobald du die App öffnest. Von dort exportierst du die
+   ausgewählten Anschriften mit **Als CSV exportieren** oder druckst Etiketten.
+
+Der Empfänger entscheidet selbst:
+
+- **Einmalig für diesen Anlass teilen:** Die Anschrift bleibt beim Anlass. An deinem Kontakt
+  ändert sich nichts.
+- **Künftig automatisch aktuell halten:** Die Anschrift kommt auf seine eigene Karte und
+  bleibt bei dir von selbst aktuell. Spätere Anlässe verwenden dann die gültige Anschrift.
+
+Ein Link gilt 7 bis 90 Tage, lässt sich widerrufen und enthält selbst keine Angaben. Die
+Antwort kann nur dein Gerät lesen.
+
+---
+
+## 13. Adressetiketten drucken
+
+Aus einem Anlass oder aus der Mehrfachauswahl der Kontaktliste: **Adressetiketten drucken**.
+
+1. **Vorschau prüfen:** Die Vorschau zeigt alle Etiketten. Einzelne Empfänger lassen sich
+   abwählen. Fehlen bei jemandem Angaben, steht das darunter, und für ihn wird nichts gedruckt.
+2. **Bogen wählen:** Vorlagen für gängige A4-Bögen (70 × 36 mm, 63,5 × 38,1 mm,
+   99,1 × 38,1 mm) oder ein eigenes Format mit Breite, Höhe, Zeilen, Spalten, Rändern und
+   Abständen in Millimetern.
+3. **Erstes freies Etikett:** legt fest, wo auf dem ersten Bogen begonnen wird. So lässt sich
+   ein angebrochener Bogen weiterverwenden. Weitere Bögen beginnen wieder oben links.
+4. **Drucken:** über den Druckdialog des Browsers. Dort geht auch „Als PDF speichern“.
+
+Die Anschrift folgt der Schreibweise des Ziellandes. Das Land steht nur dabei, wenn die Post
+ins Ausland geht.
+
+> **Tipp:** Stelle im Druckdialog die Skalierung auf 100 % und schalte Kopf- und Fußzeilen
+> aus. Drucke zuerst auf ein normales Blatt und halte es gegen den Etikettenbogen.
+
+---
+
+## 14. Vorhandene Kontakte übernehmen und exportieren
+
+### Übernehmen
+
+Unter **Mehr → Vorhandene Kontakte übernehmen** liest du Kontakte ein:
+
+- aus einer **vCard-Datei** (`.vcf`, zum Beispiel aus dem Telefonbuch exportiert),
+- aus einer **Tabelle** (`.csv`),
+- auf Android mit Chrome direkt **Aus dem Telefonbuch wählen**,
+- aus einem **LinkedIn-Archiv** (`.zip` oder `Connections.csv`),
+- falls eingerichtet **Aus Google Kontakte holen** oder **Aus Microsoft-Konto holen**.
+
+Übernommene Kontakte erscheinen als „Nicht verbunden“. Lädst du jemanden davon später ein,
+wird aus dem Eintrag eine echte Verbindung. Deine Notizen und Tags bleiben erhalten.
+
+Vor dem Übernehmen zeigt die App, was schon vorhanden ist. Dieselbe Datei ein zweites Mal
+einzulesen aktualisiert die Einträge, statt sie zu verdoppeln. Bei unsicheren Treffern
+entscheidest du selbst.
+
+### Aufräumen
+
+- **Mehr → Doppelte Einträge:** Paare, die vermutlich dieselbe Person sind. Zusammenführen
+  oder als verschiedene Personen bestätigen. Beim Kontakt steht danach **Wieder trennen**.
+- **Mehr → Übernommene Kontakte:** woher deine Kontakte stammen, welche Quelle bei
+  Abweichungen gilt, und einen Import als Ganzes zurücknehmen.
+- **Mehr → Tags:** Tags anlegen, umbenennen und löschen.
+
+### Exportieren
+
+Unter **Mehr → Kontakte exportieren** speicherst du deine Kontakte als Tabelle (CSV),
+Kontaktdatei (vCard) oder JSON, auf Wunsch nur bestimmte Tags.
+
+---
+
+## 15. Mehrere eigene Geräte
+
+Dasselbe Adressbuch auf Handy und Rechner:
+
+1. Auf dem **neuen** Gerät die App öffnen und beim ersten Start **Ich nutze die App schon auf
+   einem anderen Gerät …** wählen. Das Gerät zeigt einen Code.
+2. Auf dem **bisherigen** Gerät **Mehr → Meine Geräte** öffnen, den Code eingeben und
+   **Verbinden** wählen.
+3. Beide Geräte zeigen eine sechsstellige **Prüfzahl**. Stimmen die Zahlen überein, auf dem
+   bisherigen Gerät bestätigen. Stimmen sie nicht überein, abbrechen.
+4. Das neue Gerät übernimmt Adressbuch und Schlüssel und startet neu.
+
+Danach gleichen sich die Geräte von selbst ab, sobald die App auf beiden geöffnet ist. Deine
+Kontakte müssen nichts tun. Ist ein Gerät aus, holt es beim nächsten gemeinsamen Öffnen alles
+nach.
+
+---
+
+## 16. Daten sichern und wiederherstellen
+
+**Dein Adressbuch liegt nur auf deinen eigenen Geräten.** Geht das einzige Gerät verloren
+oder löschst du die Browserdaten, ist es weg. Deshalb:
+
+1. **Mehr → Daten sichern und wiederherstellen.**
+2. Ein Passwort wählen (mindestens 8 Zeichen), wiederholen, **Sicherung speichern**.
+3. Die Datei an einem sicheren Ort aufbewahren, zum Beispiel auf einem USB-Stick oder im
+   eigenen Cloud-Speicher.
+
+Die Datei ist mit deinem Passwort verschlüsselt. **Ohne das Passwort lässt sie sich nicht
+öffnen, und niemand kann es zurücksetzen.** Sichere regelmäßig, etwa einmal im Monat oder
+nach vielen Änderungen. Unter **Mehr** siehst du, wann du zuletzt gesichert hast.
+
+**Wiederherstellen,** zum Beispiel auf einem neuen Gerät: App öffnen, beim Einstieg
+**Ich habe schon ein Adressbuch und möchte eine Sicherung wiederherstellen** wählen, Datei
+auswählen, Passwort eingeben. Deine Kontakte verbinden sich danach von selbst wieder.
+
+---
+
+## 17. Wiederherstellung über Vertraute
+
+Zusätzlich zur Sicherungsdatei kannst du Menschen, denen du vertraust, zu deiner Absicherung
+machen: **Mehr → Wiederherstellung über Vertraute**. Du wählst zwei bis sieben verbundene
+Kontakte und legst fest, wie viele davon helfen müssen, zum Beispiel 2 von 3.
+
+- Dein Adressbuch wird verschlüsselt hinterlegt. Der Schlüssel wird in Teile zerlegt, und
+  jede Vertrauensperson bewahrt einen Teil auf.
+- Ein Teil allein öffnet nichts. So viele Vertraute, wie du festgelegt hast, könnten dein
+  Adressbuch aber gemeinsam lesen. Wähle sie entsprechend aus.
+- Der hinterlegte Stand wird höchstens einmal am Tag erneuert, wenn du mit der Person
+  verbunden bist.
+
+**Gerät verloren?** Öffne die App auf dem neuen Gerät und wähle beim ersten Start
+**Ich habe Vertraute festgelegt …**. Die App zeigt einen Code. Ruf deine Vertrauten an und
+nenne ihn. Sie öffnen deinen Kontakt, wählen **Bei der Wiederherstellung helfen** und geben
+den Code ein. Sind genug Teile da, stellst du dein Adressbuch mit einem Tipp wieder her.
+
+**Du bist Vertrauensperson?** Gib deinen Teil nur weiter, wenn du sicher bist, dass wirklich
+die richtige Person danach fragt. Ruf an oder sprich persönlich mit ihr.
+
+---
+
+## 18. Einstellungen
+
+Unter **Mehr** findest du außerdem:
+
+- **Darstellung:** **Hell**, **Dunkel** oder **Wie das Gerät**.
+- **Postfach:** Mit **Postfach nutzen** warten Änderungen verschlüsselt auf Kontakte, die
+  gerade nicht online sind. Schaltest du es aus, kommen Änderungen nur an, wenn ihr beide
+  gleichzeitig online seid.
+- **So funktioniert es:** eine kurze Erklärung der App.
+- **Über diese App:** Version und Datenformat.
+
+---
+
+## 19. Wenn etwas nicht klappt
+
+### Ein Kontakt lässt sich nicht verbinden
+
+- Lasst beide die Seite geöffnet, bis **Verbunden** erscheint.
+- Prüft, ob beide Internet haben.
+- Unter **Mehr → Verbindung prüfen** siehst du, ob dein Netz direkte Verbindungen zulässt. Im
+  Mobilfunk und in Firmennetzen ist das oft nicht der Fall. Dann hilft ein anderes Netz,
+  zum Beispiel das WLAN zu Hause.
+
+### Eine Änderung kommt nicht an
+
+Beim Kontakt steht „Wartet auf Verbindung“? Die Änderung kommt an, sobald die andere Person
+die App öffnet. Ist das **Postfach** ausgeschaltet, müsst ihr beide gleichzeitig online sein.
+
+### Die App zeigt noch die alte Fassung
+
+Nach einer Aktualisierung des Adressbuchs die Seite zweimal neu laden oder die App schließen
+und wieder öffnen.
+
+### Welche Version habe ich?
+
+Unter **Mehr → Über diese App** stehen Version, Stand und Datum. Nenne diese Angabe, wenn du
+einen Fehler meldest. Fehler und Wünsche nimmt das Projekt unter
+https://github.com/neubuot/Adressbuch/issues entgegen.
+
+---
+
+## 20. Was mit deinen Daten geschieht
+
+- **Deine Daten liegen nur auf deinen eigenen Geräten.** Es gibt keinen zentralen Speicher
+  und kein Konto.
+- Ein Kontakt erhält nur die Felder, die du ihm freigegeben hast.
+- Deine Notizen, Tags und „Zuletzt gesprochen am“ gehen nie an andere.
+- Der Server vermittelt nur den Verbindungsaufbau. Im **Postfach** liegen Änderungen
+  verschlüsselt, der Server kann sie nicht lesen.
+- Bei Links (Karte, Listen, Anschriften) gilt: Wer den Link hat, kann ihn öffnen. Gib ihn
+  nur an die Menschen, für die er gedacht ist.
+
+---
+
+## 21. Häufige Fragen
+
+**Brauche ich ein Konto oder ein Passwort?**
+Nein. Ein Passwort brauchst du nur für die Sicherungsdatei.
+
+**Was passiert, wenn ich mein Handy verliere?**
+Mit einer Sicherungsdatei, einem zweiten gekoppelten Gerät oder über deine Vertrauten holst
+du dein Adressbuch zurück. Ohne eins davon ist es verloren.
+
+**Sieht der andere, wenn ich seine Angaben ins Telefonbuch übernehme?**
+Nein. Was du mit den Angaben machst, bleibt auf deinem Gerät.
+
+**Kann ich jemanden aufnehmen, der die App nicht nutzt?**
+Ja. Übernimm ihn aus Telefonbuch oder Tabelle, bitte ihn per Link um seine Anschrift oder
+schick ihm deine Karte als Link. Wenn er später mitmacht, wird aus dem Eintrag eine Verbindung.
