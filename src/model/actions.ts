@@ -13,11 +13,6 @@ export function phoneHref(card: RemoteCard | undefined): string | null {
   return number ? `tel:${number.replace(/[^\d+]/g, '')}` : null;
 }
 
-export function mailHref(card: RemoteCard | undefined): string | null {
-  const address = card?.emailPrivate || card?.emailWork;
-  return address ? `mailto:${encodeURIComponent(address).replace(/%40/g, '@')}` : null;
-}
-
 /**
  * Öffnet die Adresse in der Karten-App des Geräts: Apple Karten auf
  * iPhone/iPad/Mac, die eingestellte Karten-App auf Android, sonst OpenStreetMap.

@@ -10,17 +10,11 @@
 import { useEffect, useRef, useState } from "react";
 import { navigate } from "../router";
 import { ShareLink } from "./ShareLink";
+import { appLink } from "./share";
+import { Icon } from "./Icon";
 
 const RECOMMEND_TEXT =
   "Ich nutze das P2P Adressbuch: Jeder pflegt seine eigene Kontaktkarte, und bei den anderen ist sie immer aktuell. Ohne Konto, die Daten bleiben auf dem eigenen Gerät. Probier es aus:";
-
-/** Adresse der App ohne Unterseite */
-function appLink(): string {
-  const url = new URL(document.baseURI);
-  url.search = "";
-  url.hash = "";
-  return url.toString();
-}
 
 export const InviteFriends: React.FC = () => {
   const ref = useRef<HTMLDialogElement>(null);
@@ -36,6 +30,11 @@ export const InviteFriends: React.FC = () => {
   const close = () => {
     setOpen(false);
     setStep("choose");
+  };
+
+  const show = () => {
+    close();
+    navigate("zeigen");
   };
 
   const connect = () => {
@@ -92,6 +91,20 @@ export const InviteFriends: React.FC = () => {
               <div className="invite-choices">
                 <button
                   type="button"
+                  className="invite-choice invite-choice-main"
+                  onClick={show}
+                >
+                  <span className="option-title">
+                    <Icon name="qr" size={20} /> Meine Karte zeigen oder schicken
+                  </span>
+                  <span className="option-desc">
+                    Am schnellsten: Code scannen lassen oder Link schicken. Die
+                    Person braucht keine App und kann dir ihre Karte gleich
+                    zurückschicken.
+                  </span>
+                </button>
+                <button
+                  type="button"
                   className="invite-choice"
                   onClick={() => setStep("recommend")}
                 >
@@ -103,7 +116,7 @@ export const InviteFriends: React.FC = () => {
                 </button>
                 <button
                   type="button"
-                  className="invite-choice invite-choice-main"
+                  className="invite-choice"
                   onClick={connect}
                 >
                   <span className="option-title">

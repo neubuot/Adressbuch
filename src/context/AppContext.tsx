@@ -8,7 +8,7 @@ import { initP2PManager, getP2PManager } from '../p2p/p2p-manager';
 import type { SignalingStatus } from '../p2p/signaling';
 import type { AppState } from '../types';
 import { getSignalingUrl, getBoxUrl } from '../config';
-import { contactName } from '../model/contact';
+import { contactName, displayNameOfCard } from '../model/contact';
 import { onPresence } from '../store/presence';
 
 interface AppContextValue {
@@ -17,6 +17,8 @@ interface AppContextValue {
   isLoaded: boolean;
   /** Grund, warum die Daten nicht verändert werden dürfen */
   block: StoreBlock;
+  /** true: Die letzte Änderung ließ sich nicht auf dem Gerät speichern */
+  saveFailed: boolean;
   /** Zustand des Dienstes, der Verbindungen zu Kontakten vermittelt */
   serviceStatus: SignalingStatus;
   /** Zeigt eine kurze Rückmeldung an */
@@ -42,6 +44,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   const [appState, setAppState] = useState<AppState>(store.getDoc());
   const [isLoaded, setIsLoaded] = useState(false);
   const [block, setBlock] = useState<StoreBlock>(null);
+  const [saveFailed, setSaveFailed] = useState(false);
   const [serviceStatus, setServiceStatus] = useState<SignalingStatus>('connecting');
   const [presence, setPresence] = useState(0);
   const [toast, setToast] = useState<{ id: number; message: string } | null>(null);
@@ -55,13 +58,30 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
     let expiryTimer: number | null = null;
     let unsubscribeLink: (() => void) | null = null;
 
-    const unsubscribeStore = store.onChange((doc) => setAppState(doc));
+    // Karten, die während der Nutzung eintreffen, kurz ankündigen
+    let knownReceived: Set<string> | null = null;
+    const announce = (doc: AppState) => {
+      const received = doc.received ?? {};
+      const fresh = Object.keys(received).filter((id) => knownReceived && !knownReceived.has(id));
+      if (knownReceived) knownReceived = new Set(Object.keys(received));
+      if (fresh.length === 0) return;
+      const name = displayNameOfCard(received[fresh[0]].card) || 'Jemand';
+      showToast(fresh.length === 1 ? `${name} hat dir eine Karte geschickt.` : `${fresh.length} neue Karten sind da.`);
+    };
+    const unsubscribeStore = store.onChange((doc) => {
+      setAppState(doc);
+      setBlock(store.getBlock());
+      setSaveFailed(store.hasSaveError());
+      announce(doc);
+    });
+    const disconnectTabs = store.connectTabs();
     const unsubscribePresence = onPresence(() => setPresence((count) => count + 1));
 
     const init = async () => {
       await store.load();
       if (cancelled) return;
       setAppState(store.getDoc());
+      knownReceived = new Set(Object.keys(store.getDoc().received ?? {}));
       setBlock(store.getBlock());
       setIsLoaded(true);
 
@@ -96,6 +116,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       cancelled = true;
       if (expiryTimer !== null) clearInterval(expiryTimer);
       unsubscribeStore();
+      disconnectTabs();
       unsubscribePresence();
       unsubscribeStatus?.();
       unsubscribeLink?.();
@@ -111,7 +132,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
   showToastRef.current = notify;
 
   return (
-    <AppContext.Provider value={{ appState, isLoaded, block, serviceStatus, notify, presence }}>
+    <AppContext.Provider value={{ appState, isLoaded, block, saveFailed, serviceStatus, notify, presence }}>
       {children}
       <div aria-live="polite" role="status">
         {toast && (

@@ -8,7 +8,7 @@ import {
   upcomingBirthdays,
 } from './contact';
 import { describeChange, countUnseen } from './activity';
-import { mapHref, mailHref, phoneHref } from './actions';
+import { mapHref, phoneHref } from './actions';
 import type { Connection, Tag } from '../types';
 
 const tags: Record<string, Tag> = {
@@ -147,9 +147,8 @@ describe('Änderungsübersicht', () => {
 describe('Aktionen', () => {
   const card = { phoneMobile: '+49 (170) 12-34', emailWork: 'a+b@example.org', street: 'Hauptstr.', houseNumber: '1', city: 'Berlin' };
 
-  it('baut Links zum Anrufen und Mailen', () => {
+  it('baut Links zum Anrufen', () => {
     expect(phoneHref(card)).toBe('tel:+491701234');
-    expect(mailHref(card)).toBe('mailto:a%2Bb@example.org');
     expect(phoneHref({})).toBeNull();
   });
 

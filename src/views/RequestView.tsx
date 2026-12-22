@@ -18,7 +18,7 @@ import { activeLimit } from '../utils/policy';
 import { getOrCreateKeyPair } from '../utils/crypto';
 import { hasPostalAddress, POSTAL_FIELDS } from '../labels/address';
 import { createBoxRequest, createSecret, keyTag } from '../pub/sealed';
-import { getPubSync, parseLinkToken, type PubSync } from '../pub/pub-sync';
+import { parseLinkToken, waitForPubSync } from '../pub/pub-sync';
 import { readRequest, requestSlot, sendAnswer, type GuestAnswer, type RequestResult } from '../pub/requests';
 import type { AddressCardField, RemoteCard } from '../types';
 
@@ -45,16 +45,6 @@ function readAnswered(): string[] {
   } catch {
     return [];
   }
-}
-
-/** Der Abgleich steht kurz nach dem Öffnen der Seite noch nicht bereit */
-async function waitForPubSync(): Promise<PubSync | null> {
-  for (let i = 0; i < 25; i++) {
-    const sync = getPubSync();
-    if (sync) return sync;
-    await new Promise((resolve) => setTimeout(resolve, 200));
-  }
-  return null;
 }
 
 export const RequestView: React.FC<{ token: string | undefined }> = ({ token }) => {

@@ -29,6 +29,7 @@ import {
   SCHEMA_VERSION,
   groupSourceId,
   isSchemaCompatible,
+  recordKey,
   type GroupMember,
   type RemoteCard,
   type SharedGroup,
@@ -423,7 +424,8 @@ export class PubSync {
   }
 
   private async fetchReplies(): Promise<void> {
-    const links = Object.values(store.getDoc().links ?? {});
+    // Links für zurückgegebene Karten kennt nur der jeweilige Empfänger; dorthin antwortet niemand
+    const links = Object.values(store.getDoc().links ?? {}).filter((link) => link.purpose !== 'reply');
     if (links.length === 0) return;
     const targets: Array<{ target: SealedSlot; label: string }> = [];
     for (const link of links) {
@@ -438,6 +440,7 @@ export class PubSync {
       get: Object.fromEntries(targets.map(({ target }) => [target.slot, this.state[target.slot]?.v ?? ''])),
     });
     const cleared: Record<string, string> = {};
+    const linked: string[] = [];
     for (const { target, label } of targets) {
       const found = answer.got[target.slot];
       if (!found) continue;
@@ -449,11 +452,19 @@ export class PubSync {
       const reply = await openReply(target, this.keys, found.data);
       // Erst sichern, dann das Fach leeren: So geht keine Karte verloren
       if (reply && !(await store.addReceived({ ...reply, at: Date.now(), label }))) continue;
+      if (reply?.link) linked.push(reply.id);
       cleared[target.slot] = await freeMarker(target);
     }
     if (Object.keys(cleared).length === 0) return;
     const written = await this.request({ put: cleared });
     for (const [slot, v] of Object.entries(written.put)) this.state[slot] = { v };
+    // Diese Karte wurde schon übernommen, nun hält der Absender sie selbst aktuell:
+    // kein zweites Mal fragen, der vorhandene Kontakt folgt ab jetzt dem Link
+    for (const id of linked) {
+      const key = recordKey(REPLY_SOURCE_ID, id);
+      const contact = Object.values(store.getDoc().connections).find((connection) => connection.records?.[key]);
+      if (contact) await this.acceptReceived(id, contact.id);
+    }
   }
 
   /**
@@ -748,4 +759,13 @@ export function setPubSync(sync: PubSync | null): void {
 
 export function getPubSync(): PubSync | null {
   return current;
+}
+
+/** Der Abgleich steht kurz nach dem Öffnen der Seite noch nicht bereit */
+export async function waitForPubSync(): Promise<PubSync | null> {
+  for (let i = 0; i < 25; i++) {
+    if (current) return current;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return null;
 }

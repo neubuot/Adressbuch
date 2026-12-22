@@ -115,6 +115,42 @@ describe('Karten tauschen ohne App', () => {
     expect(received().map((entry) => entry.card.firstName)).toEqual(['Anna']);
   });
 
+  it('macht der Gast ein Adressbuch daraus, gilt die Karte mit Link, egal in welcher Reihenfolge beide ankommen', async () => {
+    const link = { secret: createSecret(), tag: await keyTag((await generateKeyPair()).publicKey) };
+    // Die Fächer werden zufällig gewählt: oft genug senden, damit beide Reihenfolgen vorkommen
+    for (let i = 0; i < 5; i++) {
+      const id = createSecret();
+      await sendReply(service.request, secret, me.publicKey, { id, card: { firstName: 'Anna' } });
+      await sendReply(service.request, secret, me.publicKey, { id, card: { firstName: 'Anna' }, link });
+    }
+    await sync.collectReplies();
+    expect(received()).toHaveLength(5);
+    expect(received().every((entry) => entry.link)).toBe(true);
+  });
+
+  it('wurde die Karte schon übernommen, folgt der Kontakt später von selbst dem Link', async () => {
+    const id = createSecret();
+    await sendReply(service.request, secret, me.publicKey, { id, card: { firstName: 'Anna', phoneMobile: '0151 1' } });
+    await sync.collectReplies();
+    await sync.acceptReceived(id);
+
+    const anna = await generateKeyPair();
+    const link = { secret: createSecret(), tag: await keyTag(anna.publicKey) };
+    const target = await linkSlot(link.secret);
+    const publish = async (n: number, phoneMobile: string) =>
+      service.request({
+        put: { [target.slot]: await sealSigned(target, anna, { t: 'karte', n, schemaVersion: '2.2.0', fields: { firstName: 'Anna', phoneMobile } }) },
+      });
+    await publish(100, '0151 1');
+    await sendReply(service.request, secret, me.publicKey, { id, card: { firstName: 'Anna', phoneMobile: '0151 1' }, link });
+    await sync.sync();
+    await publish(200, '0151 2');
+    await sync.sync();
+    expect(received()).toHaveLength(0);
+    expect(contacts()).toHaveLength(1);
+    expect(contacts()[0].remoteCard?.phoneMobile).toBe('0151 2');
+  });
+
   it('hält der Gast seine Karte aktuell, folgt der Kontakt seinen Änderungen', async () => {
     const anna = await generateKeyPair();
     const link = { secret: createSecret(), tag: await keyTag(anna.publicKey) };

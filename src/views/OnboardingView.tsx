@@ -5,6 +5,7 @@
 import { useState } from 'react';
 import { store } from '../store/automerge-store';
 import { href } from '../router';
+import { Icon } from '../ui/Icon';
 
 export const OnboardingView: React.FC<{ invited: boolean; listInvite?: boolean; onDone: () => void }> = ({
   invited,
@@ -31,14 +32,37 @@ export const OnboardingView: React.FC<{ invited: boolean; listInvite?: boolean; 
         <circle cx="206" cy="256" r="92" fill="none" stroke="currentColor" strokeWidth="22" />
         <circle cx="340" cy="256" r="46" fill="var(--c-accent)" />
       </svg>
-      <h1 className="page-title">P2P Adressbuch</h1>
+      <h1 className="welcome-name">P2P Adressbuch</h1>
+      <p className="welcome-claim">
+        {listInvite
+          ? 'Du wurdest in eine gemeinsame Liste eingeladen'
+          : invited
+            ? 'Du wurdest eingeladen'
+            : 'Das Adressbuch, das sich selbst aktuell hält'}
+      </p>
       <p className="page-lead">
         {listInvite
-          ? 'Du wurdest in eine gemeinsame Liste eingeladen. Sag kurz, wie du heißt, dann geht es weiter zur Liste.'
+          ? 'Jeder hält dort seinen eigenen Eintrag aktuell. Sag kurz, wie du heißt, dann geht es weiter zur Liste.'
           : invited
-          ? 'Du wurdest eingeladen. Sag kurz, wie du heißt, dann geht es weiter zum Verbinden.'
-          : 'Ein Adressbuch, das sich selbst aktuell hält. Wie heißt du?'}
+            ? 'Jemand möchte Kontaktdaten mit dir tauschen, die immer stimmen. Sag kurz, wie du heißt, dann geht es weiter zum Verbinden.'
+            : 'Jeder pflegt nur seine eigene Karte. Zieht jemand um oder wechselt die Nummer, steht es bei dir automatisch richtig.'}
       </p>
+      {!invited && !listInvite && (
+        <ul className="benefits">
+          <li>
+            <Icon name="check" size={20} />
+            Karte zeigen, scannen lassen, fertig
+          </li>
+          <li>
+            <Icon name="check" size={20} />
+            Kein Konto, kein Passwort, keine Werbung
+          </li>
+          <li>
+            <Icon name="check" size={20} />
+            Deine Daten liegen auf deinem Gerät
+          </li>
+        </ul>
+      )}
 
       <form className="stack section" onSubmit={submit} noValidate>
         <div className="field">
@@ -49,7 +73,8 @@ export const OnboardingView: React.FC<{ invited: boolean; listInvite?: boolean; 
             className="input"
             id="firstName"
             autoComplete="given-name"
-            autoFocus
+            // Auf dem Handy würde die Tastatur den Text verdecken, der die App erklärt
+            autoFocus={invited || listInvite || !window.matchMedia('(pointer: coarse)').matches}
             value={firstName}
             onChange={(event) => setFirstName(event.target.value)}
           />
@@ -71,21 +96,25 @@ export const OnboardingView: React.FC<{ invited: boolean; listInvite?: boolean; 
         </button>
       </form>
 
-      <div className="section stack-s small muted">
-        <p>
-          Kein Konto, kein Passwort. Deine Angaben bleiben auf diesem Gerät, bis du sie jemandem
-          freigibst. Alles Weitere kannst du später eintragen.
-        </p>
-        <p>
-          <a href={href('koppeln')}>Ich nutze die App schon auf einem anderen Gerät und möchte dieses Gerät koppeln</a>
-        </p>
-        <p>
-          <a href={href('mehr', 'sicherung')}>Ich habe schon ein Adressbuch und möchte eine Sicherung wiederherstellen</a>
-        </p>
-        <p>
-          <a href={href('wiederherstellen')}>Ich habe Vertraute festgelegt und möchte mein Adressbuch über sie zurückholen</a>
-        </p>
-      </div>
+      <p className="small muted" style={{ marginTop: 'var(--s-4)' }}>
+        Deine Angaben sieht nur, wem du sie freigibst. Alles Weitere kannst du später eintragen.
+      </p>
+      <details className="group section welcome-other">
+        <summary>Ich habe schon ein Adressbuch</summary>
+        <div className="group-body stack-s small">
+          <p>
+            <a href={href('koppeln')}>Ich nutze die App schon auf einem anderen Gerät und möchte dieses Gerät koppeln</a>
+          </p>
+          <p>
+            <a href={href('mehr', 'sicherung')}>Ich möchte eine Sicherung wiederherstellen</a>
+          </p>
+          <p>
+            <a href={href('wiederherstellen')}>
+              Ich habe Vertraute festgelegt und möchte mein Adressbuch über sie zurückholen
+            </a>
+          </p>
+        </div>
+      </details>
     </main>
   );
 };

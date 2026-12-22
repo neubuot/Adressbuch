@@ -6,15 +6,17 @@
 import { test, expect, type Page } from '@playwright/test';
 import { openApp, onboard, fillCard, connect, sectionByTitle } from './helpers';
 
-/** Wartet, bis die App einen Stand im Postfach abgelegt hat */
-function nextDeposit(page: Page) {
-  return page.waitForResponse(
-    (response) =>
-      new URL(response.url()).pathname === '/box' &&
-      response.ok() &&
-      (response.request().postData() ?? '').includes('"put"'),
+/**
+ * Wartet, bis die App einen Stand im Postfach abgelegt hat. Erst nach dem
+ * Speichern aufrufen: Gezählt wird nur, was ab jetzt losgeschickt wird. Eine
+ * Ablage, die noch vom Verbinden stammt, enthielte den alten Stand.
+ */
+async function nextDeposit(page: Page) {
+  const request = await page.waitForRequest(
+    (candidate) => new URL(candidate.url()).pathname === '/box' && (candidate.postData() ?? '').includes('"put"'),
     { timeout: 20000 }
   );
+  expect((await request.response())?.ok()).toBe(true);
 }
 
 test('Änderung kommt über das Postfach an, ohne dass beide gleichzeitig online sind', async ({ browser }) => {
@@ -33,12 +35,11 @@ test('Änderung kommt über das Postfach an, ohne dass beide gleichzeitig online
   await anna.page.close();
   await expect(otto.page.getByRole('link', { name: /Anna Muster/ })).toBeHidden();
   await otto.page.goto('/#/');
-  await expect(otto.page.getByRole('link', { name: /Anna Muster/ })).toContainText('Wartet auf Verbindung', { timeout: 30000 });
+  await expect(otto.page.getByRole('link', { name: /Anna Muster/ })).toContainText('Gerade offline', { timeout: 30000 });
 
   // Otto ändert seine Nummer, während Anna nicht da ist, und geht dann selbst
-  const deposited = nextDeposit(otto.page);
   await fillCard(otto.page, { phoneMobile: '+49 160 2222222' });
-  await deposited;
+  await nextDeposit(otto.page);
   await otto.context.close();
 
   // Anna öffnet die App wieder: Otto ist nicht da, die neue Nummer trotzdem
@@ -71,9 +72,8 @@ test('Postfach ausgeschaltet: nichts wird abgelegt, nichts abgeholt', async ({ b
   await anna.page.getByLabel(/Postfach nutzen/).uncheck();
   await anna.page.close();
 
-  const deposited = nextDeposit(otto.page);
   await fillCard(otto.page, { phoneMobile: '+49 160 2222222' });
-  await deposited;
+  await nextDeposit(otto.page);
   await otto.context.close();
 
   const again = await anna.context.newPage();

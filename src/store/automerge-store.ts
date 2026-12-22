@@ -1470,7 +1470,11 @@ export class AutomergeStore {
    */
   async addReceived(entry: ReceivedCard): Promise<boolean> {
     const waiting = this.doc.received ?? {};
-    if (!waiting[entry.id] && Object.keys(waiting).length >= MAX_RECEIVED) return false;
+    const known = waiting[entry.id];
+    if (!known && Object.keys(waiting).length >= MAX_RECEIVED) return false;
+    // Wer aus seiner Rückkarte ein Adressbuch macht, schickt sie noch einmal, dann mit
+    // Link. Beide Sendungen können in beliebiger Reihenfolge ankommen: Die mit Link gilt.
+    if (known?.link && !entry.link) return true;
     await this.change('Karte erhalten', (doc) => {
       if (!doc.received) doc.received = {};
       doc.received[entry.id] = plain(entry);

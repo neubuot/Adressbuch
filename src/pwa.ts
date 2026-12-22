@@ -76,6 +76,65 @@ export function useInstall(): { state: InstallState; install: () => Promise<bool
   return { state, install };
 }
 
+// --- Neue Version ---
+
+let updateReady = false;
+const updateListeners = new Set<() => void>();
+
+/** true, sobald eine neuere Fassung der App bereitliegt; sie gilt nach dem Neuladen */
+export function useUpdateReady(): boolean {
+  const [ready, setReady] = useState(updateReady);
+  useEffect(() => {
+    const listener = () => setReady(updateReady);
+    listener();
+    updateListeners.add(listener);
+    return () => {
+      updateListeners.delete(listener);
+    };
+  }, []);
+  return ready;
+}
+
+function watchForUpdate(registration: ServiceWorkerRegistration): void {
+  registration.addEventListener('updatefound', () => {
+    // Beim allerersten Besuch gibt es noch keine ältere Fassung
+    const worker = registration.installing;
+    if (!worker || !navigator.serviceWorker.controller) return;
+    worker.addEventListener('statechange', () => {
+      if (worker.state !== 'activated') return;
+      updateReady = true;
+      updateListeners.forEach((listener) => listener());
+    });
+  });
+  // Wer die App lange offen lässt, erfährt beim Zurückkehren von einer neuen Fassung
+  let lastCheck = Date.now();
+  document.addEventListener('visibilitychange', () => {
+    if (document.visibilityState !== 'visible' || Date.now() - lastCheck < 3600000) return;
+    lastCheck = Date.now();
+    void registration.update().catch(() => undefined);
+  });
+}
+
+const RELOAD_KEY = 'adressbuch.neugeladen';
+
+/**
+ * Nach einem Update gibt es Teile der alten Fassung nicht mehr. Fehlt beim
+ * Öffnen einer Ansicht ein solcher Teil, hilft einmaliges Neuladen.
+ */
+export function reloadOnMissingParts(): void {
+  window.addEventListener('vite:preloadError', (event) => {
+    try {
+      const last = Number(sessionStorage.getItem(RELOAD_KEY) ?? 0);
+      if (Date.now() - last < 60000) return;
+      sessionStorage.setItem(RELOAD_KEY, String(Date.now()));
+    } catch {
+      return; // ohne Gedächtnis lieber den Fehler zeigen als endlos neu laden
+    }
+    event.preventDefault();
+    window.location.reload();
+  });
+}
+
 /**
  * Meldet den Service Worker an, der die App offline verfügbar macht.
  * Nur im gebauten Zustand, damit die Entwicklung nicht aus dem Zwischenspeicher lädt.
@@ -85,6 +144,7 @@ export function registerServiceWorker(): void {
   const register = () => {
     navigator.serviceWorker
       .register(new URL('sw.js', document.baseURI))
+      .then(watchForUpdate)
       .catch((error) => console.warn('Offline-Betrieb nicht verfügbar', error));
   };
   // Die App startet verzögert; das Ladeereignis kann dann schon vorbei sein

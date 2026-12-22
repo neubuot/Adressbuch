@@ -333,6 +333,11 @@ export interface CardLink {
   id: string;
   /** Wofür der Link gedacht ist, z. B. "E-Mail-Signatur" (nur für mich) */
   label: string;
+  /**
+   * Von der App selbst angelegt: `show` für „Karte zeigen“, `reply` für
+   * Karten, die ich jemandem zurückgegeben habe
+   */
+  purpose?: 'show' | 'reply';
   /** Geheimnis, aus dem Fach und Schlüssel entstehen; es steht im Link */
   secret: string;
   fields: string[];
