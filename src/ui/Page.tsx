@@ -3,6 +3,7 @@
  */
 
 import { useEffect } from 'react';
+import { initialsOf, toneOf } from '../model/contact';
 
 interface PageProps {
   title: string;
@@ -46,14 +47,9 @@ export const Section: React.FC<{ title: string; children: React.ReactNode }> = (
 );
 
 export const Avatar: React.FC<{ name: string; large?: boolean }> = ({ name, large }) => {
-  const parts = name.split(/\s+/).filter((part) => /^\p{L}/u.test(part));
-  const initials =
-    parts.length === 0
-      ? '?'
-      : (parts[0][0] + (parts.length > 1 ? parts[parts.length - 1][0] : '')).toLocaleUpperCase('de');
   return (
-    <span className={`avatar${large ? ' avatar-l' : ''}`} aria-hidden="true">
-      {initials}
+    <span className={`avatar tone-${toneOf(name)}${large ? ' avatar-l' : ''}`} aria-hidden="true">
+      {initialsOf(name)}
     </span>
   );
 };

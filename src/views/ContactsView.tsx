@@ -8,15 +8,25 @@ import { useAppContext } from '../context/AppContext';
 import { Page, Avatar } from '../ui/Page';
 import { href } from '../router';
 import { searchContacts } from '../model/search';
-import { contactName, contactState, contactSubtitle } from '../model/contact';
+import { contactName, contactSortKey, contactState, contactSubtitle } from '../model/contact';
 import { getLastBackupAt } from '../io/backup';
 import { store } from '../store/automerge-store';
 import { isOnline } from '../store/presence';
 import { openLabels, startOccasionWith } from '../labels/job';
 import { deleteCustody } from '../trust/custody';
 import { ConfirmDialog } from '../ui/Dialog';
+import { Icon } from '../ui/Icon';
+import { StartSteps } from '../ui/StartSteps';
 
 const BACKUP_REMINDER_DAYS = 30;
+
+/** Ab so vielen Kontakten hilft eine Gliederung nach Buchstaben */
+const LETTERS_FROM = 15;
+
+function letterOf(key: string): string {
+  const first = key.normalize('NFD').charAt(0).toLocaleUpperCase('de');
+  return /\p{L}/u.test(first) ? first : '#';
+}
 
 export const ContactsView: React.FC = () => {
   const { appState, serviceStatus, notify } = useAppContext();
@@ -107,6 +117,54 @@ export const ContactsView: React.FC = () => {
     }
   };
 
+  // Bei vielen Kontakten nach Anfangsbuchstaben gliedern; Treffer einer Suche bleiben in ihrer Reihenfolge
+  const groups = useMemo(() => {
+    if (query.trim() || hits.length < LETTERS_FROM) return [{ letter: '', hits }];
+    const byLetter = new Map<string, typeof hits>();
+    for (const hit of hits) {
+      const letter = letterOf(contactSortKey(hit.connection));
+      byLetter.set(letter, [...(byLetter.get(letter) ?? []), hit]);
+    }
+    return [...byLetter].map(([letter, group]) => ({ letter, hits: group }));
+  }, [hits, query]);
+
+  const renderHit = ({ connection, matchLabel, matchValue }: (typeof hits)[number]) => {
+    const name = contactName(connection);
+    const state = contactState(connection);
+    const subtitle = matchLabel ? `${matchLabel}: ${matchValue}` : contactSubtitle(connection);
+    const body = (
+      <>
+        <Avatar name={name} />
+        <span className="row-main">
+          <span className="row-title">{name}</span>
+          {subtitle && <span className="row-sub">{subtitle}</span>}
+        </span>
+        <span className={`state state-${state.kind}`}>
+          <span className="state-label">{state.label}</span>
+        </span>
+      </>
+    );
+    return (
+      <li key={connection.id}>
+        {selecting ? (
+          <label className="row">
+            <input
+              type="checkbox"
+              className="row-check"
+              checked={selectedSet.has(connection.id)}
+              onChange={() => togglePicked(connection.id)}
+            />
+            {body}
+          </label>
+        ) : (
+          <a className="row" href={href('kontakt', connection.id)}>
+            {body}
+          </a>
+        )}
+      </li>
+    );
+  };
+
   const lastBackup = getLastBackupAt();
   const backupDue =
     connections.length > 0 &&
@@ -122,9 +180,18 @@ export const ContactsView: React.FC = () => {
             Fertig
           </button>
         ) : (
-          <a className="btn btn-primary" href={href('verbinden')}>
-            Kontakt verbinden
-          </a>
+          <div className="head-actions">
+            <a className="btn btn-primary" href={href('zeigen')}>
+              <Icon name="qr" />
+              Karte zeigen
+            </a>
+            <a className="btn" href={href('verbinden')}>
+              Kontakt verbinden
+            </a>
+            <a className="btn btn-icon" href={href('neu')} aria-label="Kontakt anlegen" title="Kontakt anlegen">
+              <Icon name="plus" />
+            </a>
+          </div>
         )
       }
     >
@@ -134,17 +201,11 @@ export const ContactsView: React.FC = () => {
             Hier erscheinen die Menschen, mit denen du dich verbindest. Jeder pflegt nur seine eigene
             Karte. Ändert jemand seine Nummer oder Adresse, steht sie bei dir automatisch richtig.
           </p>
-          <div className="actions">
-            <a className="btn" href={href('karte')}>
-              Meine Karte ausfüllen
-            </a>
-            <a className="btn" href={href('mehr', 'import')}>
-              Vorhandene Kontakte übernehmen
-            </a>
-          </div>
+          <StartSteps />
         </div>
       ) : (
         <>
+          <StartSteps />
           <div className="stack">
             <div className="field">
               <label className="visually-hidden" htmlFor="search">
@@ -209,42 +270,16 @@ export const ContactsView: React.FC = () => {
           {hits.length === 0 ? (
             <p className="empty">Nichts gefunden. Prüfe die Schreibweise oder entferne einen Filter.</p>
           ) : (
-            <ul className="list">
-              {hits.map(({ connection, matchLabel, matchValue }) => {
-                const name = contactName(connection);
-                const state = contactState(connection);
-                const subtitle = matchLabel ? `${matchLabel}: ${matchValue}` : contactSubtitle(connection);
-                const body = (
-                  <>
-                    <Avatar name={name} />
-                    <span className="row-main">
-                      <span className="row-title">{name}</span>
-                      {subtitle && <span className="row-sub">{subtitle}</span>}
-                    </span>
-                    <span className={`state state-${state.kind}`}>{state.label}</span>
-                  </>
-                );
-                return (
-                  <li key={connection.id}>
-                    {selecting ? (
-                      <label className="row">
-                        <input
-                          type="checkbox"
-                          className="row-check"
-                          checked={selectedSet.has(connection.id)}
-                          onChange={() => togglePicked(connection.id)}
-                        />
-                        {body}
-                      </label>
-                    ) : (
-                      <a className="row" href={href('kontakt', connection.id)}>
-                        {body}
-                      </a>
-                    )}
-                  </li>
-                );
-              })}
-            </ul>
+            groups.map((group) => (
+              <div key={group.letter} className="letter-group">
+                {group.letter && (
+                  <p className="letter" aria-hidden="true">
+                    {group.letter}
+                  </p>
+                )}
+                <ul className="list">{group.hits.map(renderHit)}</ul>
+              </div>
+            ))
           )}
 
           {selecting && (

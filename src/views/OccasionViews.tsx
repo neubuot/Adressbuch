@@ -266,8 +266,8 @@ export const OccasionView: React.FC<{ occasionId: string }> = ({ occasionId }) =
         await navigator.share({ title: occasion.name, text: shareText(row), url: link });
         return;
       }
-    } catch {
-      // Abgebrochen oder nicht möglich: dann kopieren
+    } catch (error) {
+      if ((error as DOMException)?.name === 'AbortError') return; // selbst abgebrochen
     }
     await copy(row);
   };

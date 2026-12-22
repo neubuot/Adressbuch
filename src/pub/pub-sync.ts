@@ -24,9 +24,12 @@ import {
   LINK_SOURCE_ID,
   LINK_SOURCE_NAME,
   MAX_GROUP_MEMBERS,
+  REPLY_SOURCE_ID,
+  REPLY_SOURCE_NAME,
   SCHEMA_VERSION,
   groupSourceId,
   isSchemaCompatible,
+  recordKey,
   type GroupMember,
   type RemoteCard,
   type SharedGroup,
@@ -35,6 +38,7 @@ import { contactName, displayNameOfCard } from '../model/contact';
 import { isRequestOpen } from '../model/occasion';
 import { hasPostalAddress } from '../labels/address';
 import { answerSlot, openAnswer, requestSlot } from './requests';
+import { freeMarker, openReply, replySlots } from './replies';
 import {
   deriveSealedSlot,
   isKeyTag,
@@ -127,7 +131,7 @@ export async function groupIdOf(secret: string): Promise<string> {
 }
 
 export type LinkCardResult =
-  | { status: 'ok'; card: RemoteCard; at: number; slot: string; v: string }
+  | { status: 'ok'; card: RemoteCard; at: number; slot: string; v: string; publicKey: string }
   /** Der Eigentümer hat die Karte zurückgezogen */
   | { status: 'gone'; slot: string; v: string }
   /** Unter diesem Link liegt nichts (mehr) */
@@ -161,6 +165,7 @@ async function openLinkCard(target: SealedSlot, token: LinkToken, found: { v: st
     at: numberOf(opened.content.n),
     slot: target.slot,
     v: found.v,
+    publicKey: opened.publicKey,
   };
 }
 
@@ -217,6 +222,8 @@ export class PubSync {
   private myTag: Promise<string> | null = null;
   /** Vergleichswert dessen, was zuletzt abgeglichen wurde */
   private lastInput = '';
+  /** Antwortfächer je Link; das Ableiten kostet Zeit */
+  private replyTargets = new Map<string, SealedSlot[]>();
   private readonly onWake = () => {
     if (typeof document === 'undefined' || document.visibilityState !== 'hidden') void this.sync();
   };
@@ -307,6 +314,7 @@ export class PubSync {
       try {
         this.lastInput = this.input();
         await this.syncLinks();
+        await this.fetchReplies();
         await this.syncFollows();
         for (const group of Object.values(store.getDoc().groups ?? {})) {
           await this.syncGroup(group.id);
@@ -398,6 +406,92 @@ export class PubSync {
       });
     }
     await this.publishOwn(entries);
+  }
+
+  /** Holt nur zurückgeschickte Karten ab (für die Ansicht, die gerade gezeigt wird) */
+  collectReplies(): Promise<void> {
+    this.queue = this.queue.then(async () => {
+      if (store.getBlock()) return;
+      try {
+        await this.fetchReplies();
+      } catch (error) {
+        console.warn('Zurückgeschickte Karten gerade nicht abholbar', error);
+      } finally {
+        this.saveState();
+      }
+    });
+    return this.queue;
+  }
+
+  private async fetchReplies(): Promise<void> {
+    // Links für zurückgegebene Karten kennt nur der jeweilige Empfänger; dorthin antwortet niemand
+    const links = Object.values(store.getDoc().links ?? {}).filter((link) => link.purpose !== 'reply');
+    if (links.length === 0) return;
+    const targets: Array<{ target: SealedSlot; label: string }> = [];
+    for (const link of links) {
+      let slots = this.replyTargets.get(link.secret);
+      if (!slots) {
+        slots = await replySlots(link.secret);
+        this.replyTargets.set(link.secret, slots);
+      }
+      for (const target of slots) targets.push({ target, label: link.label });
+    }
+    const answer = await this.request({
+      get: Object.fromEntries(targets.map(({ target }) => [target.slot, this.state[target.slot]?.v ?? ''])),
+    });
+    const cleared: Record<string, string> = {};
+    const linked: string[] = [];
+    for (const { target, label } of targets) {
+      const found = answer.got[target.slot];
+      if (!found) continue;
+      const content = await openShared(target, found.data);
+      if (content?.t === 'leer') {
+        this.state[target.slot] = { v: found.v };
+        continue;
+      }
+      const reply = await openReply(target, this.keys, found.data);
+      // Erst sichern, dann das Fach leeren: So geht keine Karte verloren
+      if (reply && !(await store.addReceived({ ...reply, at: Date.now(), label }))) continue;
+      if (reply?.link) linked.push(reply.id);
+      cleared[target.slot] = await freeMarker(target);
+    }
+    if (Object.keys(cleared).length === 0) return;
+    const written = await this.request({ put: cleared });
+    for (const [slot, v] of Object.entries(written.put)) this.state[slot] = { v };
+    // Diese Karte wurde schon übernommen, nun hält der Absender sie selbst aktuell:
+    // kein zweites Mal fragen, der vorhandene Kontakt folgt ab jetzt dem Link
+    for (const id of linked) {
+      const key = recordKey(REPLY_SOURCE_ID, id);
+      const contact = Object.values(store.getDoc().connections).find((connection) => connection.records?.[key]);
+      if (contact) await this.acceptReceived(id, contact.id);
+    }
+  }
+
+  /**
+   * Übernimmt eine zurückgeschickte Karte in die Kontakte. Hält der Absender
+   * sie über einen Link aktuell, folgt der Kontakt künftig diesem Link.
+   */
+  async acceptReceived(id: string, targetId?: string): Promise<string | null> {
+    const received = store.getDoc().received?.[id];
+    if (!received) return null;
+    const externalId = received.link ? (await linkSlot(received.link.secret)).slot : received.id;
+    const result = await store.upsertSourceCards(
+      received.link
+        ? { id: LINK_SOURCE_ID, kind: 'link', name: LINK_SOURCE_NAME }
+        : { id: REPLY_SOURCE_ID, kind: 'link', name: REPLY_SOURCE_NAME },
+      [{ externalId, card: received.card, ...(targetId ? { targetId } : {}) }]
+    );
+    if (received.link) {
+      await store.addFollow({
+        id: externalId,
+        secret: received.link.secret,
+        tag: received.link.tag,
+        addedAt: new Date().toISOString(),
+      });
+      void this.sync();
+    }
+    await store.dropReceived(id);
+    return result.ids[0] ?? targetId ?? null;
   }
 
   private async syncFollows(): Promise<void> {
@@ -665,4 +759,13 @@ export function setPubSync(sync: PubSync | null): void {
 
 export function getPubSync(): PubSync | null {
   return current;
+}
+
+/** Der Abgleich steht kurz nach dem Öffnen der Seite noch nicht bereit */
+export async function waitForPubSync(): Promise<PubSync | null> {
+  for (let i = 0; i < 25; i++) {
+    if (current) return current;
+    await new Promise((resolve) => setTimeout(resolve, 200));
+  }
+  return null;
 }

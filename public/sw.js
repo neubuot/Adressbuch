@@ -91,9 +91,15 @@ self.addEventListener('fetch', (event) => {
     event.respondWith(
       fetch(request)
         .then((response) => {
-          if (response.ok) {
+          // Nur die Startseite selbst merken, nicht andere Seiten wie oauth.html
+          const start = new URL('./', self.registration.scope).pathname;
+          if (response.ok && url.pathname === start) {
             const copy = response.clone();
             caches.open(CACHE).then((cache) => cache.put('./', copy));
+          }
+          // Der Dienst wird gerade neu gestartet: lieber die gespeicherte App als eine Fehlerseite
+          if (response.status >= 500) {
+            return caches.match('./', { cacheName: CACHE }).then((cached) => cached || response);
           }
           return response;
         })

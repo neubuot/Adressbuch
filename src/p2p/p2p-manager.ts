@@ -19,6 +19,7 @@ import {
 } from '../utils/crypto';
 import { store } from '../store/automerge-store';
 import type { SignalData } from 'simple-peer';
+import { forgetBoxState } from '../box/reset';
 import { getCustody, putRecovery, type VaultPiece } from '../trust/custody';
 import { Mailbox, setMailbox } from '../box/mailbox';
 import { resetPresence } from '../store/presence';
@@ -95,7 +96,7 @@ interface InviteContext {
 }
 
 const CONNECT_TIMEOUT_MS = 15000;
-const MAX_REJOIN_DELAY_MS = 60000;
+const MAX_REJOIN_DELAY_MS = 15 * 60 * 1000;
 
 export class P2PManager implements SyncHost {
   private signalingClient: SignalingClient | null = null;
@@ -192,6 +193,8 @@ export class P2PManager implements SyncHost {
       });
 
       signaling.onStatus((status) => {
+        // Neue Leitung zum Dienst (z. B. anderes Netz): wieder mit kurzen Abständen beginnen
+        if (status === 'online') this.rejoinAttempts.clear();
         this.statusListeners.forEach((listener) => listener(status));
       });
 
@@ -326,8 +329,15 @@ export class P2PManager implements SyncHost {
     if (!recovery || !link) return;
     if (recovery.role === 'seeker') {
       this.emit({ type: 'recovery', phase: 'connected' });
-      return;
+      link.controller.askForPiece();
     }
+    // Wer hilft, wartet auf die Bitte: Unter dem Code können sich auch zwei Helfende treffen
+  }
+
+  async onRecoveryAsked(sessionId: string): Promise<void> {
+    const recovery = this.recovery;
+    const link = this.links.get(sessionId);
+    if (!recovery || !link || recovery.role !== 'helper') return;
     // Den Teil nur einmal und nur an eine Gegenstelle übergeben
     if (recovery.served) return;
     const custody = await getCustody(recovery.ownerId);
@@ -436,8 +446,7 @@ export class P2PManager implements SyncHost {
       await store.replaceWith(payload.snapshot, { asOwnDevice: true });
       localStorage.setItem('p2p-keypair', JSON.stringify(payload.keyPair));
       // Die Merker des Postfachs gehörten zum bisherigen Schlüssel
-      localStorage.removeItem('adressbuch.postfach');
-      localStorage.removeItem('adressbuch.fach');
+      forgetBoxState();
       this.emit({ type: 'pairing', phase: 'received' });
     } catch (error) {
       console.error('Koppeln fehlgeschlagen', error);
@@ -593,7 +602,7 @@ export class P2PManager implements SyncHost {
     if (this.rejoinTimers.has(roomCode)) return;
     const attempt = (this.rejoinAttempts.get(roomCode) ?? 0) + 1;
     this.rejoinAttempts.set(roomCode, attempt);
-    const delay = Math.min(2000 * Math.pow(2, attempt - 1), MAX_REJOIN_DELAY_MS) + Math.random() * 500;
+    const delay = Math.min(2000 * Math.pow(2, attempt - 1), MAX_REJOIN_DELAY_MS) * (0.75 + Math.random() * 0.5);
 
     const timer = window.setTimeout(() => {
       this.rejoinTimers.delete(roomCode);

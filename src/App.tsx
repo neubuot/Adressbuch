@@ -14,6 +14,8 @@ import { countUnseen, getActivitySeenAt } from './model/activity';
 import { OnboardingView } from './views/OnboardingView';
 import { Page } from './ui/Page';
 import { InviteFriends } from './ui/InviteFriends';
+import { Icon, type IconName } from './ui/Icon';
+import { AppNotices } from './ui/AppNotices';
 import './styles/tokens.css';
 import './styles/app.css';
 
@@ -43,6 +45,10 @@ const OccasionsView = lazy(() => import('./views/OccasionViews').then((m) => ({ 
 const OccasionView = lazy(() => import('./views/OccasionViews').then((m) => ({ default: m.OccasionView })));
 const RequestView = lazy(() => import('./views/RequestView').then((m) => ({ default: m.RequestView })));
 const LabelsView = lazy(() => import('./views/LabelsView').then((m) => ({ default: m.LabelsView })));
+const ShowCardView = lazy(() => import('./views/ShowCardView').then((m) => ({ default: m.ShowCardView })));
+const NewContactView = lazy(() => import('./views/NewContactView').then((m) => ({ default: m.NewContactView })));
+const GreetView = lazy(() => import('./views/MessageViews').then((m) => ({ default: m.GreetView })));
+const TellView = lazy(() => import('./views/MessageViews').then((m) => ({ default: m.TellView })));
 const NetCheckView = lazy(() => import('./views/NetCheckView').then((m) => ({ default: m.NetCheckView })));
 
 function buildAppTitle(firstName: string | undefined, lastName: string | undefined): string {
@@ -55,16 +61,16 @@ function buildAppTitle(firstName: string | undefined, lastName: string | undefin
 
 type NavId = 'kontakte' | 'aktuelles' | 'karte' | 'mehr';
 
-const NAV: Array<{ id: NavId; label: string; segments: string[] }> = [
-  { id: 'kontakte', label: 'Kontakte', segments: [] },
-  { id: 'aktuelles', label: 'Aktuelles', segments: ['aktuelles'] },
-  { id: 'karte', label: 'Meine Karte', segments: ['karte'] },
-  { id: 'mehr', label: 'Mehr', segments: ['mehr'] },
+const NAV: Array<{ id: NavId; label: string; icon: IconName; segments: string[] }> = [
+  { id: 'kontakte', label: 'Kontakte', icon: 'contacts', segments: [] },
+  { id: 'aktuelles', label: 'Aktuelles', icon: 'news', segments: ['aktuelles'] },
+  { id: 'karte', label: 'Meine Karte', icon: 'card', segments: ['karte'] },
+  { id: 'mehr', label: 'Mehr', icon: 'more', segments: ['mehr'] },
 ];
 
 function navOf(route: string[]): NavId {
-  if (route[0] === 'karte') return 'karte';
-  if (route[0] === 'aktuelles' || route[0] === 'vorstellung') return 'aktuelles';
+  if (route[0] === 'karte' || route[0] === 'zeigen' || route[0] === 'bescheid') return 'karte';
+  if (route[0] === 'aktuelles' || route[0] === 'gratulieren' || route[0] === 'vorstellung') return 'aktuelles';
   if (route[0] === 'mehr' || route[0] === 'g') return 'mehr';
   return 'kontakte';
 }
@@ -92,6 +98,14 @@ function renderView(route: string[]): React.ReactNode {
       return second ? <IntroAcceptView key={second} fingerprint={second} /> : <NewsView />;
     case 'karte':
       return <MyCardView />;
+    case 'zeigen':
+      return <ShowCardView />;
+    case 'neu':
+      return <NewContactView />;
+    case 'gratulieren':
+      return second ? <GreetView key={second} connectionId={second} /> : <NewsView />;
+    case 'bescheid':
+      return <TellView />;
     case 'etiketten':
       return <LabelsView />;
     case 'g':
@@ -111,7 +125,7 @@ function renderView(route: string[]): React.ReactNode {
       if (second === 'links') return <LinksView />;
       if (second === 'anlaesse') return third ? <OccasionView key={third} occasionId={third} /> : <OccasionsView />;
       if (second === 'listen') return third ? <GroupView key={third} groupId={third} /> : <GroupsView />;
-      return <MoreView />;
+      return <MoreView key={second ?? ''} showInstall={second === 'app'} />;
     default:
       return (
         <Page title="Seite nicht gefunden" back={{ href: href(), label: 'Kontakte' }}>
@@ -168,12 +182,16 @@ function AppContent() {
           <p className="note-title">
             {block === 'newer'
               ? 'Diese App-Version ist zu alt für deine Daten'
-              : 'Deine gespeicherten Daten konnten nicht gelesen werden'}
+              : block === 'replaced'
+                ? 'Dein Adressbuch wurde in einem anderen Fenster ersetzt'
+                : 'Deine gespeicherten Daten konnten nicht gelesen werden'}
           </p>
           <p className="small">
             {block === 'newer'
               ? 'Dein Adressbuch wurde mit einer neueren Version gespeichert. Damit nichts verloren geht, wurde nichts verändert. Lade die Seite neu, um die aktuelle Version zu erhalten.'
-              : 'Damit nichts überschrieben wird, wurde nichts verändert. Lade die Seite neu. Hilft das nicht, kannst du eine Sicherung wiederherstellen.'}
+              : block === 'replaced'
+                ? 'Dort wurde eine Sicherung wiederhergestellt oder ein Gerät gekoppelt. Lade die Seite neu, um hier mit demselben Stand weiterzuarbeiten.'
+                : 'Damit nichts überschrieben wird, wurde nichts verändert. Lade die Seite neu. Hilft das nicht, kannst du eine Sicherung wiederherstellen.'}
           </p>
           <div className="actions">
             <button type="button" className="btn btn-primary" onClick={() => window.location.reload()}>
@@ -245,7 +263,8 @@ function AppContent() {
 
   const current = navOf(route);
   const openIntros = Object.values(appState.introsIn ?? {}).filter((intro) => intro.status === 'pending').length;
-  const unseen = (current === 'aktuelles' ? 0 : countUnseen(appState.activity, seenAt)) + openIntros;
+  const receivedCards = Object.keys(appState.received ?? {}).length;
+  const unseen = (current === 'aktuelles' ? 0 : countUnseen(appState.activity, seenAt)) + openIntros + receivedCards;
 
   return (
     <div className="shell">
@@ -267,7 +286,10 @@ function AppContent() {
             href={href(...item.segments)}
             aria-current={current === item.id ? 'page' : undefined}
           >
-            {item.label}
+            <span className="nav-icon">
+              <Icon name={item.icon} size={24} />
+            </span>
+            <span>{item.label}</span>
             {item.id === 'aktuelles' && unseen > 0 && (
               <span className="badge">
                 {unseen}
@@ -278,6 +300,7 @@ function AppContent() {
         ))}
       </nav>
       <main className="shell-main" id="inhalt" ref={mainRef} tabIndex={-1}>
+        <AppNotices />
         <Suspense fallback={<p className="muted">Wird geladen …</p>}>{renderView(route)}</Suspense>
       </main>
     </div>

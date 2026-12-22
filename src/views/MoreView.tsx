@@ -2,7 +2,7 @@
  * Mehr: Sicherung, Import/Export, Tags, Installation, Darstellung
  */
 
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { Page, Section } from '../ui/Page';
 import { href } from '../router';
@@ -10,12 +10,22 @@ import { getLastBackupAt } from '../io/backup';
 import { formatDate } from '../model/contact';
 import { getTheme, setTheme, type Theme } from '../model/theme';
 import { InstallCard } from '../ui/InstallCard';
+import { Icon, type IconName } from '../ui/Icon';
 import { MANUAL_SOURCE_ID } from '../types';
 import { findDuplicates } from '../model/dedupe';
 import { getVersionInfo, versionLine } from '../version';
 import { getMailbox, isMailboxEnabled, setMailboxEnabled } from '../box/mailbox';
 
-export const MoreView: React.FC = () => {
+function counted(count: number, one: string, many: string): string {
+  return count === 0 ? '' : count === 1 ? `1 ${one}` : `${count} ${many}`;
+}
+
+export const MoreView: React.FC<{ showInstall?: boolean }> = ({ showInstall }) => {
+  const installRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (showInstall) installRef.current?.scrollIntoView({ block: 'center' });
+  }, [showInstall]);
+
   const { appState } = useAppContext();
   const [theme, setThemeState] = useState<Theme>(getTheme);
   const [mailbox, setMailboxState] = useState<boolean>(isMailboxEnabled);
@@ -37,6 +47,99 @@ export const MoreView: React.FC = () => {
   const sourceCount = Object.values(appState.sources ?? {}).filter((source) => source.id !== MANUAL_SOURCE_ID).length;
   const version = getVersionInfo();
 
+  const groups: Array<{ title: string; items: Array<{ icon: IconName; title: string; text: string; route: string }> }> = [
+    {
+      title: 'Weitergeben und einsammeln',
+      items: [
+        {
+          icon: 'link',
+          title: 'Meine Karte als Link',
+          text: counted(linkCount, 'Link', 'Links') || 'Kontaktdaten weitergeben, auch an Menschen ohne diese App',
+          route: 'links',
+        },
+        {
+          icon: 'list',
+          title: 'Gemeinsame Listen',
+          text: counted(groupCount, 'Liste', 'Listen') || 'Für Klasse, Verein oder Hausgemeinschaft',
+          route: 'listen',
+        },
+        {
+          icon: 'envelope',
+          title: 'Postanschriften einsammeln',
+          text: counted(occasionCount, 'Anlass', 'Anlässe') || 'Für Einladungen und Weihnachtspost, mit Etikettendruck',
+          route: 'anlaesse',
+        },
+      ],
+    },
+    {
+      title: 'Kontakte verwalten',
+      items: [
+        {
+          icon: 'import',
+          title: 'Vorhandene Kontakte übernehmen',
+          text: 'Aus dem Telefonbuch (vCard), einer Tabelle (CSV) oder einem Konto',
+          route: 'import',
+        },
+        ...(sourceCount > 0
+          ? [
+              {
+                icon: 'history' as const,
+                title: 'Übernommene Kontakte',
+                text: 'Woher sie stammen, was bei Abweichungen gilt, zurücknehmen',
+                route: 'quellen',
+              },
+            ]
+          : []),
+        ...(duplicateCount > 0 || sourceCount > 0
+          ? [
+              {
+                icon: 'merge' as const,
+                title: 'Doppelte Einträge',
+                text:
+                  duplicateCount === 0
+                    ? 'Keine gefunden'
+                    : `${counted(duplicateCount, 'Paar', 'Paare')} zu prüfen`,
+                route: 'doppelt',
+              },
+            ]
+          : []),
+        { icon: 'tag', title: 'Tags', text: tagCount === 1 ? '1 Tag' : `${tagCount} Tags`, route: 'tags' },
+        {
+          icon: 'export',
+          title: 'Kontakte exportieren',
+          text: `${contactCount === 1 ? '1 Kontakt' : `${contactCount} Kontakte`} als Tabelle, Kontaktdatei oder JSON`,
+          route: 'export',
+        },
+      ],
+    },
+    {
+      title: 'Geräte und Sicherheit',
+      items: [
+        {
+          icon: 'shield',
+          title: 'Daten sichern und wiederherstellen',
+          text: lastBackup ? `Letzte Sicherung am ${formatDate(lastBackup)}` : 'Noch keine Sicherung',
+          route: 'sicherung',
+        },
+        {
+          icon: 'heart',
+          title: 'Wiederherstellung über Vertraute',
+          text: appState.trust
+            ? `${Object.keys(appState.trust.members).length} Vertraute, ${appState.trust.threshold} müssen helfen`
+            : 'Nicht eingerichtet',
+          route: 'vertraute',
+        },
+        { icon: 'devices', title: 'Meine Geräte', text: 'Dasselbe Adressbuch auf Handy und Rechner', route: 'geraete' },
+        {
+          icon: 'signal',
+          title: 'Verbindung prüfen',
+          text: 'Wenn sich ein Kontakt nicht verbinden lässt',
+          route: 'verbindung',
+        },
+      ],
+    },
+  ];
+
   const chooseTheme = (next: Theme) => {
     setTheme(next);
     setThemeState(next);
@@ -44,154 +147,30 @@ export const MoreView: React.FC = () => {
 
   return (
     <Page title="Mehr">
-      <ul className="list">
-        <li>
-          <a className="row" href={href('mehr', 'sicherung')}>
-            <span className="row-main">
-              <span className="row-title">Daten sichern und wiederherstellen</span>
-              <span className="row-sub">
-                {lastBackup ? `Letzte Sicherung am ${formatDate(lastBackup)}` : 'Noch keine Sicherung'}
-              </span>
-            </span>
-            <span className="row-arrow" aria-hidden="true" />
-          </a>
-        </li>
-        <li>
-          <a className="row" href={href('mehr', 'vertraute')}>
-            <span className="row-main">
-              <span className="row-title">Wiederherstellung über Vertraute</span>
-              <span className="row-sub">
-                {appState.trust
-                  ? `${Object.keys(appState.trust.members).length} Vertraute, ${appState.trust.threshold} müssen helfen`
-                  : 'Nicht eingerichtet'}
-              </span>
-            </span>
-            <span className="row-arrow" aria-hidden="true" />
-          </a>
-        </li>
-        <li>
-          <a className="row" href={href('mehr', 'links')}>
-            <span className="row-main">
-              <span className="row-title">Meine Karte als Link</span>
-              <span className="row-sub">
-                {linkCount === 0
-                  ? 'Kontaktdaten weitergeben, auch an Menschen ohne diese App'
-                  : linkCount === 1
-                    ? '1 Link'
-                    : `${linkCount} Links`}
-              </span>
-            </span>
-            <span className="row-arrow" aria-hidden="true" />
-          </a>
-        </li>
-        <li>
-          <a className="row" href={href('mehr', 'listen')}>
-            <span className="row-main">
-              <span className="row-title">Gemeinsame Listen</span>
-              <span className="row-sub">
-                {groupCount === 0
-                  ? 'Für Klasse, Verein oder Hausgemeinschaft'
-                  : groupCount === 1
-                    ? '1 Liste'
-                    : `${groupCount} Listen`}
-              </span>
-            </span>
-            <span className="row-arrow" aria-hidden="true" />
-          </a>
-        </li>
-        <li>
-          <a className="row" href={href('mehr', 'anlaesse')}>
-            <span className="row-main">
-              <span className="row-title">Postanschriften einsammeln</span>
-              <span className="row-sub">
-                {occasionCount === 0
-                  ? 'Für Einladungen und Weihnachtspost, mit Etikettendruck'
-                  : occasionCount === 1
-                    ? '1 Anlass'
-                    : `${occasionCount} Anlässe`}
-              </span>
-            </span>
-            <span className="row-arrow" aria-hidden="true" />
-          </a>
-        </li>
-        <li>
-          <a className="row" href={href('mehr', 'geraete')}>
-            <span className="row-main">
-              <span className="row-title">Meine Geräte</span>
-              <span className="row-sub">Dasselbe Adressbuch auf Handy und Rechner</span>
-            </span>
-            <span className="row-arrow" aria-hidden="true" />
-          </a>
-        </li>
-        <li>
-          <a className="row" href={href('mehr', 'import')}>
-            <span className="row-main">
-              <span className="row-title">Vorhandene Kontakte übernehmen</span>
-              <span className="row-sub">Aus dem Telefonbuch (vCard) oder einer Tabelle (CSV)</span>
-            </span>
-            <span className="row-arrow" aria-hidden="true" />
-          </a>
-        </li>
-        {sourceCount > 0 && (
-          <li>
-            <a className="row" href={href('mehr', 'quellen')}>
-              <span className="row-main">
-                <span className="row-title">Übernommene Kontakte</span>
-                <span className="row-sub">Woher sie stammen, was bei Abweichungen gilt, zurücknehmen</span>
-              </span>
-              <span className="row-arrow" aria-hidden="true" />
-            </a>
-          </li>
-        )}
-        {(duplicateCount > 0 || sourceCount > 0) && (
-          <li>
-            <a className="row" href={href('mehr', 'doppelt')}>
-              <span className="row-main">
-                <span className="row-title">Doppelte Einträge</span>
-                <span className="row-sub">
-                  {duplicateCount === 0
-                    ? 'Keine gefunden'
-                    : duplicateCount === 1
-                      ? '1 Paar zu prüfen'
-                      : `${duplicateCount} Paare zu prüfen`}
-                </span>
-              </span>
-              <span className="row-arrow" aria-hidden="true" />
-            </a>
-          </li>
-        )}
-        <li>
-          <a className="row" href={href('mehr', 'export')}>
-            <span className="row-main">
-              <span className="row-title">Kontakte exportieren</span>
-              <span className="row-sub">
-                {contactCount === 1 ? '1 Kontakt' : `${contactCount} Kontakte`} als Tabelle, Kontaktdatei oder JSON
-              </span>
-            </span>
-            <span className="row-arrow" aria-hidden="true" />
-          </a>
-        </li>
-        <li>
-          <a className="row" href={href('mehr', 'tags')}>
-            <span className="row-main">
-              <span className="row-title">Tags</span>
-              <span className="row-sub">{tagCount === 1 ? '1 Tag' : `${tagCount} Tags`}</span>
-            </span>
-            <span className="row-arrow" aria-hidden="true" />
-          </a>
-        </li>
-        <li>
-          <a className="row" href={href('mehr', 'verbindung')}>
-            <span className="row-main">
-              <span className="row-title">Verbindung prüfen</span>
-              <span className="row-sub">Wenn sich ein Kontakt nicht verbinden lässt</span>
-            </span>
-            <span className="row-arrow" aria-hidden="true" />
-          </a>
-        </li>
-      </ul>
+      {groups.map((group) => (
+        <Section title={group.title} key={group.title}>
+          <ul className="list">
+            {group.items.map((item) => (
+              <li key={item.title}>
+                <a className="row" href={href('mehr', item.route)}>
+                  <span className="tile" aria-hidden="true">
+                    <Icon name={item.icon} />
+                  </span>
+                  <span className="row-main">
+                    <span className="row-title">{item.title}</span>
+                    <span className="row-sub">{item.text}</span>
+                  </span>
+                  <span className="row-arrow" aria-hidden="true" />
+                </a>
+              </li>
+            ))}
+          </ul>
+        </Section>
+      ))}
 
-      <InstallCard />
+      <div id="app-install" ref={installRef}>
+        <InstallCard />
+      </div>
 
       <Section title="Darstellung">
         <div className="segmented" role="radiogroup" aria-label="Darstellung">

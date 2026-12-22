@@ -7,6 +7,8 @@
  * wieder bei, damit die Oberfläche sich darum nicht kümmern muss.
  */
 
+import { createNonce } from '../utils/crypto';
+
 export type SignalingEventType =
   | 'registered'
   | 'room-joined'
@@ -23,6 +25,7 @@ export interface SignalingEvent {
 export type SignalingStatus = 'connecting' | 'online' | 'offline';
 
 const MAX_RECONNECT_DELAY_MS = 30000;
+const STABLE_MS = 30000;
 
 export class SignalingClient {
   private ws: WebSocket | null = null;
@@ -31,8 +34,11 @@ export class SignalingClient {
   private statusListeners: Array<(status: SignalingStatus) => void> = [];
   private reconnectTimer: number | null = null;
   private reconnectAttempts = 0;
+  private stableTimer: number | null = null;
   private rooms = new Set<string>();
   private stopped = false;
+  /** Nur wer dieses Geheimnis kennt, darf die Kennung dieses Geräts weiterführen */
+  private readonly secret = createNonce();
   private status: SignalingStatus = 'connecting';
 
   constructor(
@@ -76,8 +82,11 @@ export class SignalingClient {
 
     socket.onopen = () => {
       if (this.ws !== socket) return;
-      this.reconnectAttempts = 0;
-      this.sendRaw({ type: 'register', peerId: this.peerId });
+      // Erst eine Verbindung, die hält, setzt die Wartezeit zurück
+      this.stableTimer = window.setTimeout(() => {
+        this.reconnectAttempts = 0;
+      }, STABLE_MS);
+      this.sendRaw({ type: 'register', peerId: this.peerId, secret: this.secret });
       // Nach jedem (Wieder-)Verbinden allen Räumen erneut beitreten
       for (const roomCode of this.rooms) {
         this.sendRaw({ type: 'join-room', roomCode });
@@ -100,6 +109,7 @@ export class SignalingClient {
     socket.onclose = () => {
       if (this.ws !== socket) return;
       this.ws = null;
+      this.clearStableTimer();
       if (this.stopped) return;
       this.setStatus('offline');
       this.scheduleReconnect();
@@ -113,6 +123,7 @@ export class SignalingClient {
     this.stopped = true;
     window.removeEventListener('online', this.handleBrowserOnline);
     this.clearReconnectTimer();
+    this.clearStableTimer();
     const socket = this.ws;
     this.ws = null;
     if (socket) {
@@ -197,6 +208,11 @@ export class SignalingClient {
     this.statusListeners.forEach((listener) => listener(status));
   }
 
+  private clearStableTimer(): void {
+    if (this.stableTimer !== null) clearTimeout(this.stableTimer);
+    this.stableTimer = null;
+  }
+
   private clearReconnectTimer(): void {
     if (this.reconnectTimer !== null) {
       clearTimeout(this.reconnectTimer);
@@ -207,7 +223,9 @@ export class SignalingClient {
   private scheduleReconnect(): void {
     if (this.stopped || this.reconnectTimer !== null) return;
     this.reconnectAttempts++;
-    const delay = Math.min(1000 * Math.pow(2, this.reconnectAttempts - 1), MAX_RECONNECT_DELAY_MS);
+    // Mit Zufall gestreut, damit nach einem Neustart des Dienstes nicht alle im selben Takt kommen
+    const delay =
+      Math.min(1000 * Math.pow(2, this.reconnectAttempts - 1), MAX_RECONNECT_DELAY_MS) * (0.5 + Math.random());
     this.reconnectTimer = window.setTimeout(() => {
       this.reconnectTimer = null;
       this.open();

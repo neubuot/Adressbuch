@@ -7,6 +7,8 @@ import { useAppContext } from '../context/AppContext';
 import { store } from '../store/automerge-store';
 import { Page, Section, Avatar } from '../ui/Page';
 import { ConfirmDialog } from '../ui/Dialog';
+import { ReceivedCards } from '../ui/ReceivedCards';
+import { Icon } from '../ui/Icon';
 import { href } from '../router';
 import { contactName, formatDate, longNoContact, upcomingBirthdays } from '../model/contact';
 import { describeChange, getActivitySeenAt, markActivitySeen } from '../model/activity';
@@ -41,7 +43,9 @@ export const NewsView: React.FC = () => {
     [appState.introsIn]
   );
 
-  const nothing = birthdays.length === 0 && quiet.length === 0 && changes.length === 0 && intros.length === 0;
+  const received = Object.keys(appState.received ?? {}).length;
+  const nothing =
+    received === 0 && birthdays.length === 0 && quiet.length === 0 && changes.length === 0 && intros.length === 0;
 
   const dropIntro = async (fingerprint: string, name: string, accepted: boolean) => {
     await store.dropIntro(fingerprint);
@@ -55,6 +59,12 @@ export const NewsView: React.FC = () => {
           Hier siehst du, wenn ein Kontakt etwas geändert hat, wenn dich jemand vorstellt, wer bald Geburtstag
           hat und bei wem du dich lange nicht gemeldet hast. Im Moment gibt es nichts Neues.
         </p>
+      )}
+
+      {received > 0 && (
+        <Section title={received === 1 ? 'Neue Karte' : `${received} neue Karten`}>
+          <ReceivedCards />
+        </Section>
       )}
 
       {intros.length > 0 && (
@@ -153,7 +163,7 @@ export const NewsView: React.FC = () => {
             {birthdays.map(({ connection, inDays, date, turns }) => {
               const name = contactName(connection);
               return (
-                <li key={connection.id}>
+                <li className="row-split" key={connection.id}>
                   <a className="row" href={href('kontakt', connection.id)}>
                     <Avatar name={name} />
                     <span className="row-main">
@@ -161,6 +171,12 @@ export const NewsView: React.FC = () => {
                       <span className="row-sub">{birthdayText(inDays, date, turns)}</span>
                     </span>
                   </a>
+                  {inDays === 0 && (
+                    <a className="btn btn-primary row-action" href={href('gratulieren', connection.id)}>
+                      <Icon name="cake" />
+                      Gratulieren
+                    </a>
+                  )}
                 </li>
               );
             })}

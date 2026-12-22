@@ -1,4 +1,4 @@
-import { describe, it, expect, vi, beforeEach } from 'vitest';
+import { describe, it, expect, vi, afterEach, beforeEach } from 'vitest';
 
 vi.mock('../store/db', () => ({
   db: { documents: { get: async () => undefined, put: async () => undefined } },
@@ -76,7 +76,11 @@ describe('Befristete Freigabe: Regeln', () => {
 describe('Befristete Freigabe: Speicher', () => {
   let store: AutomergeStore;
 
+  // Feste Uhr: Sonst scheitern die Tests, sobald die Beispieldaten in der Vergangenheit liegen
+  afterEach(() => void vi.useRealTimers());
+
   beforeEach(async () => {
+    vi.useFakeTimers({ now: NOW, toFake: ['Date'] });
     store = new AutomergeStore();
     await store.updateMyCard({ firstName: 'Anna', lastName: 'Muster', phoneMobile: '0151 1', street: 'Seeweg' });
     await store.addConnection('BERT', 'schluessel', ['firstName', 'lastName', 'phoneMobile', 'street']);

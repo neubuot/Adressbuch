@@ -2,35 +2,60 @@
  * Design-Tokens: die einzige Stelle, an der Farben, Schrift, Abstände und
  * Maße festgelegt sind. Alle Ansichten verwenden ausschließlich diese Werte.
  *
- * Leitlinie: so wenig Gestaltung wie möglich. Ruhige helle Flächen,
- * schwarzer Text, genau eine Akzentfarbe für die wichtigste Aktion.
+ * Leitlinie: warmes Papier, darauf ruhige Flächen mit weichen Ecken. Orange
+ * gehört der wichtigsten Aktion. Farbe bringen sonst nur die Menschen mit:
+ * Jeder Name hat seinen festen Farbton.
  */
 
 :root {
   color-scheme: light;
 
   /* Flächen und Text */
-  --c-bg: #f1efe9;
-  --c-surface: #faf9f5;
-  --c-ink: #141414;
-  --c-ink-2: #55534e;
-  --c-line: #d3d0c8;
-  --c-fill: #e6e3db;
+  --c-bg: #f5f2ec;
+  --c-surface: #ffffff;
+  --c-ink: #1b1916;
+  --c-ink-2: #5f5a51;
+  --c-line: #e5e0d6;
+  --c-field: #8f887b;
+  --c-fill: #efeae1;
 
   /* Die eine Akzentfarbe */
   --c-accent: #ef6a1f;
-  --c-on-accent: #141414;
+  --c-accent-soft: #fdebdf;
+  --c-on-accent: #1b1916;
 
   /* Nur für unumkehrbare Aktionen und Fehler */
   --c-danger: #a3230f;
 
+  /* Verbunden, erledigt */
+  --c-good: #1c7a4a;
+  --c-good-soft: #dff1e6;
+
+  /* Farbtöne der Menschen: Fläche und Schrift darauf */
+  --tone-0: #fbd9c4;
+  --on-tone-0: #7a2f08;
+  --tone-1: #f6dfa4;
+  --on-tone-1: #5f4300;
+  --tone-2: #d3e6b8;
+  --on-tone-2: #33500f;
+  --tone-3: #bfe6d6;
+  --on-tone-3: #0c5140;
+  --tone-4: #c3e0f3;
+  --on-tone-4: #0f4a6b;
+  --tone-5: #d3d7f8;
+  --on-tone-5: #33388a;
+  --tone-6: #ead1f2;
+  --on-tone-6: #662a78;
+  --tone-7: #f8cfd9;
+  --on-tone-7: #80203c;
+
   /* Schrift */
-  --font: 'Helvetica Neue', Helvetica, Arial, system-ui, sans-serif;
+  --font: system-ui, -apple-system, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
   --text-xs: 0.8125rem;
   --text-s: 0.9375rem;
   --text-m: 1.0625rem;
-  --text-l: 1.375rem;
-  --text-xl: 1.75rem;
+  --text-l: 1.3125rem;
+  --text-xl: 1.875rem;
   --leading: 1.45;
 
   /* Abstände im 4-Punkt-Raster */
@@ -44,33 +69,77 @@
 
   /* Maße */
   --control: 48px;
-  --radius: 3px;
+  --radius: 12px;
+  --radius-l: 18px;
   --page: 680px;
   --nav-w: 232px;
-  --nav-h: 60px;
+  --nav-h: 64px;
   --hairline: 1px;
+  --shadow: 0 1px 2px rgb(60 45 25 / 0.05), 0 6px 20px rgb(60 45 25 / 0.05);
 }
 
 @media (prefers-color-scheme: dark) {
   :root:not([data-theme='light']) {
     color-scheme: dark;
-    --c-bg: #151514;
-    --c-surface: #1f1f1d;
-    --c-ink: #efede7;
-    --c-ink-2: #aaa79f;
-    --c-line: #3b3a36;
-    --c-fill: #2a2927;
+    --c-bg: #151412;
+    --c-surface: #211f1c;
+    --c-ink: #f3f0ea;
+    --c-ink-2: #b3aea4;
+    --c-line: #38352f;
+    --c-field: #827c71;
+    --c-fill: #2e2b27;
+    --c-accent-soft: #43291a;
     --c-danger: #ff8d78;
+    --c-good: #7fd6a4;
+    --c-good-soft: #1d3a2b;
+    --shadow: none;
+    --tone-0: #5e2c12;
+    --on-tone-0: #ffd2b8;
+    --tone-1: #4d3a0a;
+    --on-tone-1: #f7dc97;
+    --tone-2: #33461a;
+    --on-tone-2: #d3ecae;
+    --tone-3: #13473a;
+    --on-tone-3: #b5ecd9;
+    --tone-4: #154460;
+    --on-tone-4: #bfe2fa;
+    --tone-5: #353a78;
+    --on-tone-5: #d5daff;
+    --tone-6: #532a60;
+    --on-tone-6: #f0d2fa;
+    --tone-7: #642338;
+    --on-tone-7: #ffcfdb;
   }
 }
 
 :root[data-theme='dark'] {
   color-scheme: dark;
-  --c-bg: #151514;
-  --c-surface: #1f1f1d;
-  --c-ink: #efede7;
-  --c-ink-2: #aaa79f;
-  --c-line: #3b3a36;
-  --c-fill: #2a2927;
+  --c-bg: #151412;
+  --c-surface: #211f1c;
+  --c-ink: #f3f0ea;
+  --c-ink-2: #b3aea4;
+  --c-line: #38352f;
+  --c-field: #827c71;
+  --c-fill: #2e2b27;
+  --c-accent-soft: #43291a;
   --c-danger: #ff8d78;
+  --c-good: #7fd6a4;
+  --c-good-soft: #1d3a2b;
+  --shadow: none;
+  --tone-0: #5e2c12;
+  --on-tone-0: #ffd2b8;
+  --tone-1: #4d3a0a;
+  --on-tone-1: #f7dc97;
+  --tone-2: #33461a;
+  --on-tone-2: #d3ecae;
+  --tone-3: #13473a;
+  --on-tone-3: #b5ecd9;
+  --tone-4: #154460;
+  --on-tone-4: #bfe2fa;
+  --tone-5: #353a78;
+  --on-tone-5: #d5daff;
+  --tone-6: #532a60;
+  --on-tone-6: #f0d2fa;
+  --tone-7: #642338;
+  --on-tone-7: #ffcfdb;
 }

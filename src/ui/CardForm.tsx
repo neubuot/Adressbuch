@@ -10,11 +10,13 @@ interface CardFormProps {
   values: RemoteCard;
   onChange: (field: AddressCardField, value: string) => void;
   idPrefix?: string;
+  /** Angaben einer anderen Person: Der Browser soll nicht die eigenen vorschlagen */
+  foreign?: boolean;
 }
 
 const SPAN_2: AddressCardField[] = ['emailPrivate', 'emailWork', 'website', 'organization'];
 
-export const CardForm: React.FC<CardFormProps> = ({ values, onChange, idPrefix = '' }) => {
+export const CardForm: React.FC<CardFormProps> = ({ values, onChange, idPrefix = '', foreign }) => {
   const renderField = (field: FieldDef<AddressCardField>) => {
     const id = idPrefix + field.key;
     return (
@@ -28,7 +30,7 @@ export const CardForm: React.FC<CardFormProps> = ({ values, onChange, idPrefix =
           name={field.key}
           type={field.input === 'textarea' ? 'text' : field.input}
           inputMode={field.input === 'tel' ? 'tel' : field.input === 'email' ? 'email' : undefined}
-          autoComplete={field.autoComplete ?? 'off'}
+          autoComplete={foreign ? 'off' : (field.autoComplete ?? 'off')}
           autoCapitalize={field.input === 'email' || field.input === 'url' ? 'none' : undefined}
           maxLength={field.key === 'country' ? 2 : 200}
           value={values[field.key] ?? ''}

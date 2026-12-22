@@ -9,7 +9,10 @@
 import { useEffect, useMemo, useState } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { store } from '../store/automerge-store';
-import { Page, Section, Avatar } from '../ui/Page';
+import { Page, Section } from '../ui/Page';
+import { BusinessCard } from '../ui/BusinessCard';
+import { Icon } from '../ui/Icon';
+import { ReplyCard } from './ReplyCard';
 import { ConfirmDialog } from '../ui/Dialog';
 import { SharePicker } from '../ui/SharePicker';
 import { ShareLink } from '../ui/ShareLink';
@@ -17,19 +20,17 @@ import { CardFacts } from '../ui/CardFacts';
 import { href } from '../router';
 import { buildCardLink, getBoxUrl } from '../config';
 import { createUuid } from '../store/migrate';
-import { describeShare, SHARE_PRESETS, DEFAULT_PRESET_ID } from '../model/fields';
-import { contactHint, displayNameOfCard, formatDateTime } from '../model/contact';
+import { describeShare } from '../model/fields';
+import { contactHint, displayNameOfCard, formatDateTime, greetingName } from '../model/contact';
+import { phoneHref } from '../model/actions';
+import { defaultLinkFields } from '../pub/auto-link';
 import { projectFields } from '../utils/policy';
 import { getOrCreateKeyPair } from '../utils/crypto';
 import { toVCard } from '../io/vcard';
 import { downloadText } from '../io/backup';
 import { createBoxRequest, createSecret, keyTag } from '../pub/sealed';
 import { getPubSync, parseLinkToken, readLinkCard, type LinkCardResult } from '../pub/pub-sync';
-import { LINK_SOURCE_ID, LINK_SOURCE_NAME, recordKey, type CardLink } from '../types';
-
-function defaultFields(): string[] {
-  return [...(SHARE_PRESETS.find((preset) => preset.id === DEFAULT_PRESET_ID)?.fields ?? [])];
-}
+import { LINK_SOURCE_ID, LINK_SOURCE_NAME, recordKey, type CardLink, type RemoteCard } from '../types';
 
 const LinkItem: React.FC<{ link: CardLink; tag: string }> = ({ link, tag }) => {
   const { appState, notify } = useAppContext();
@@ -128,7 +129,7 @@ export const LinksView: React.FC = () => {
   const { appState, notify } = useAppContext();
   const [tag, setTag] = useState('');
   const [label, setLabel] = useState('');
-  const [fields, setFields] = useState<string[]>(defaultFields);
+  const [fields, setFields] = useState<string[]>(defaultLinkFields);
   const [adding, setAdding] = useState(false);
   const links = useMemo(
     () => Object.values(appState.links ?? {}).sort((a, b) => a.createdAt.localeCompare(b.createdAt)),
@@ -160,7 +161,7 @@ export const LinksView: React.FC = () => {
     // Gleich ablegen, damit der Link sofort etwas zeigt
     await getPubSync()?.sync();
     setLabel('');
-    setFields(defaultFields());
+    setFields(defaultLinkFields());
     setAdding(false);
     notify('Link angelegt. Du kannst ihn jetzt weitergeben.');
   };
@@ -262,8 +263,23 @@ export const LinkCardView: React.FC<{ token: string | undefined }> = ({ token })
     };
   }, [parsed]);
 
+  // Den eigenen Link geöffnet? Dann gibt es nichts zurückzuschicken
+  const ownerKey = state.status === 'ok' ? state.publicKey : '';
+  const [own, setOwn] = useState(false);
+  useEffect(() => {
+    if (!hasBook || !ownerKey) return;
+    let cancelled = false;
+    void getOrCreateKeyPair().then((pair) => {
+      if (!cancelled) setOwn(pair.publicKey === ownerKey);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [hasBook, ownerKey]);
+
   const card = state.status === 'ok' ? state.card : undefined;
   const name = displayNameOfCard(card) || contactHint(card) || 'Kontakt';
+  const tel = phoneHref(card);
   const slot = state.status === 'ok' ? state.slot : '';
   const followed = !!slot && !!appState.follows?.[slot];
   const contactId = useMemo(() => {
@@ -278,7 +294,7 @@ export const LinkCardView: React.FC<{ token: string | undefined }> = ({ token })
     downloadText(toVCard(card), `${file}.vcf`, 'text/vcard');
   };
 
-  const adopt = async () => {
+  const adopt = async (quiet = false) => {
     if (state.status !== 'ok' || !parsed) return;
     await store.upsertSourceCards(
       { id: LINK_SOURCE_ID, kind: 'link', name: LINK_SOURCE_NAME },
@@ -291,7 +307,13 @@ export const LinkCardView: React.FC<{ token: string | undefined }> = ({ token })
       addedAt: new Date().toISOString(),
       at: state.at,
     });
-    notify(`${name} steht jetzt in deinen Kontakten und bleibt von selbst aktuell.`);
+    if (!quiet) notify(`${name} steht jetzt in deinen Kontakten und bleibt von selbst aktuell.`);
+  };
+
+  const startBook = async (mine: RemoteCard) => {
+    await store.updateMyCard(mine);
+    await adopt(true);
+    notify(`Dein Adressbuch ist angelegt. ${name} steht schon drin.`);
   };
 
   return (
@@ -307,16 +329,25 @@ export const LinkCardView: React.FC<{ token: string | undefined }> = ({ token })
 
       {state.status === 'ok' && card && (
         <>
-          <div className="section" data-testid="link-card">
-            <Avatar name={name} large />
-            <CardFacts card={card} />
+          <div data-testid="link-card">
+            <BusinessCard card={card} fallbackName={name} />
+            <div className="section">
+              <CardFacts card={card} />
+            </div>
           </div>
           <div className="actions section">
             <button type="button" className="btn btn-primary" onClick={saveVCard}>
+              <Icon name="save" />
               Ins Telefonbuch übernehmen
             </button>
-            {hasBook && !followed && (
-              <button type="button" className="btn" onClick={adopt}>
+            {tel && (
+              <a className="btn" href={tel}>
+                <Icon name="phone" />
+                Anrufen
+              </a>
+            )}
+            {hasBook && !followed && !own && (
+              <button type="button" className="btn" onClick={() => void adopt()}>
                 In mein P2P Adressbuch übernehmen
               </button>
             )}
@@ -326,24 +357,35 @@ export const LinkCardView: React.FC<{ token: string | undefined }> = ({ token })
               </a>
             )}
           </div>
+
+          {own ? (
+            <p className="note section">Das ist deine eigene Karte. So sehen sie alle, denen du den Link gibst.</p>
+          ) : (
+            parsed && (
+              <ReplyCard
+                secret={parsed.secret}
+                ownerPublicKey={state.publicKey}
+                owner={greetingName(card) || name}
+                hasBook={hasBook}
+                onStartBook={startBook}
+              />
+            )
+          )}
+
+          {!hasBook && (
+            <div className="section">
+              <p className="strong">Auch so eine Karte?</p>
+              <p className="small muted">
+                Mit dem P2P Adressbuch gibst du deine Kontaktdaten genauso weiter. Ändert sich deine Nummer, haben
+                alle sofort die neue. Ohne Konto, die Daten liegen auf deinem Gerät.{' '}
+                <a href={href()}>Eigene Karte anlegen</a>
+              </p>
+            </div>
+          )}
           <p className="small muted section">
             Stand vom {formatDateTime(new Date(state.at).toISOString())}. Diese Seite zeigt immer die aktuellen Angaben.
             {followed ? ' In deinem P2P Adressbuch bleibt der Eintrag von selbst aktuell.' : ''}
           </p>
-          {!hasBook && (
-            <div className="note section">
-              <p className="note-title">Auch so eine Karte?</p>
-              <p className="small">
-                Mit dem P2P Adressbuch gibst du deine Kontaktdaten genauso weiter. Ändert sich deine Nummer, haben
-                alle sofort die neue. Ohne Konto, die Daten liegen auf deinem Gerät.
-              </p>
-              <div className="actions">
-                <a className="btn" href={href()}>
-                  Eigene Karte anlegen
-                </a>
-              </div>
-            </div>
-          )}
         </>
       )}
 

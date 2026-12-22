@@ -99,7 +99,7 @@ export async function generatePersistentRoomCode(
 ): Promise<string> {
   // Sortiere Fingerprints für Reihenfolge-Unabhängigkeit
   const sorted = [fingerprint1, fingerprint2].sort();
-  const combined = sorted.join('-');
+  const combined = `raum-2|${sorted.join('|')}`;
 
   // Hash kombinierte Fingerprints
   const encoder = new TextEncoder();
@@ -107,9 +107,9 @@ export async function generatePersistentRoomCode(
   const hashBuffer = await crypto.subtle.digest('SHA-256', data);
   const hashArray = Array.from(new Uint8Array(hashBuffer));
 
-  // Konvertiere zu 8-stelligem Code (wie normale Codes)
+  // 128 Bit: nicht durch Ausprobieren zu finden und auch bei sehr vielen Paaren eindeutig
   const hashHex = hashArray.map((b) => b.toString(16).padStart(2, '0')).join('');
-  return hashHex.substring(0, 8).toUpperCase();
+  return hashHex.substring(0, 32);
 }
 
 const CODE_ALPHABET = 'ABCDEFGHJKLMNPQRSTUVWXYZ23456789';

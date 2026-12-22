@@ -93,7 +93,7 @@ test('Nach dem Neuladen verbinden sich Kontakte von selbst wieder; Änderungen v
   // Bert schließt die App
   await bert.page.goto('about:blank');
   await anna.page.goto('/#/');
-  await expect(anna.page.getByRole('link', { name: /Bert Beispiel/ })).toContainText('Wartet auf Verbindung', { timeout: CONNECT_TIMEOUT });
+  await expect(anna.page.getByRole('link', { name: /Bert Beispiel/ })).toContainText('Gerade offline', { timeout: CONNECT_TIMEOUT });
 
   // Anna ändert ihre Nummer, während Bert nicht da ist
   await fillCard(anna.page, { phoneMobile: '0151 2' });

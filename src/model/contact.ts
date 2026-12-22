@@ -65,6 +65,21 @@ export function initialsOf(name: string): string {
   return (first + last).toLocaleUpperCase('de');
 }
 
+/** Anzahl der Farbtöne für Avatare und Karten (siehe tokens.css) */
+export const TONES = 8;
+
+/** Fester Farbton je Name: Dieselbe Person sieht überall gleich aus */
+export function toneOf(name: string): number {
+  let hash = 0;
+  for (const char of name.trim().toLocaleLowerCase('de')) hash = (hash * 31 + (char.codePointAt(0) ?? 0)) % 100003;
+  return hash % TONES;
+}
+
+/** Vorname für die Anrede in einer Nachricht; bei Firmen und Nummern leer */
+export function greetingName(card: RemoteCard | undefined | null, label?: string): string {
+  return (card?.nickname || card?.firstName || label || '').trim();
+}
+
 export type ContactStateKind = 'current' | 'waiting' | 'local' | 'incompatible';
 
 export interface ContactState {
@@ -97,7 +112,8 @@ export function contactState(connection: Connection, online: boolean = isOnline(
   }
   return {
     kind: 'waiting',
-    label: 'Wartet auf Verbindung',
+    // Der Normalfall zwischen zwei Besuchen in der App ist kein Problem und klingt auch nicht so
+    label: connection.lastSyncAt ? 'Gerade offline' : 'Wartet auf Verbindung',
     detail:
       'Ihr seid gerade nicht direkt verbunden. Änderungen warten im Postfach oder kommen an, sobald ihr beide die App geöffnet habt.',
   };

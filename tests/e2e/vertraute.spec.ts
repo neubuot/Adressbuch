@@ -65,6 +65,7 @@ test('Gerät verloren: zwei Vertraute geben das Adressbuch zurück, Kontakte ver
 
   // Neues Gerät, leer
   const neu = await openApp(browser);
+  await neu.page.getByText('Ich habe schon ein Adressbuch').click();
   await neu.page.getByRole('link', { name: /Ich habe Vertraute festgelegt/ }).click();
   await expect(neu.page.getByRole('heading', { name: 'Über Vertraute wiederherstellen' })).toBeVisible();
   await expect(neu.page.getByTestId('recovery-code')).toHaveText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/, { timeout: 15000 });

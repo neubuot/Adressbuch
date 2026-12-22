@@ -8,7 +8,7 @@
  * wird nichts übertragen, damit kein Gerät Daten des anderen beschädigt.
  */
 export const SCHEMA_VERSION = '2.2.0';
-export const APP_VERSION = '0.9.1';
+export const APP_VERSION = '0.10.0';
 
 export function schemaMajor(version: string | undefined): number {
   const major = parseInt((version || '1').split('.')[0], 10);
@@ -333,6 +333,11 @@ export interface CardLink {
   id: string;
   /** Wofür der Link gedacht ist, z. B. "E-Mail-Signatur" (nur für mich) */
   label: string;
+  /**
+   * Von der App selbst angelegt: `show` für „Karte zeigen“, `reply` für
+   * Karten, die ich jemandem zurückgegeben habe
+   */
+  purpose?: 'show' | 'reply';
   /** Geheimnis, aus dem Fach und Schlüssel entstehen; es steht im Link */
   secret: string;
   fields: string[];
@@ -353,6 +358,22 @@ export interface CardFollow {
   at?: number;
   /** true, wenn die Karte zurückgezogen wurde */
   gone?: boolean;
+}
+
+/**
+ * Eine Karte, die jemand auf meinen Link hin zurückgeschickt hat. Sie wartet,
+ * bis ich sie übernehme oder verwerfe: Den Link kann jeder haben.
+ */
+export interface ReceivedCard {
+  /** Zufällige Kennung, die der Absender vergibt; eine zweite Sendung ersetzt die erste */
+  id: string;
+  card: RemoteCard;
+  /** Wann sie angekommen ist (Millisekunden) */
+  at: number;
+  /** Bezeichnung des Links, über den sie kam */
+  label: string;
+  /** Der Absender hält seine Karte über diesen Link aktuell */
+  link?: { secret: string; tag: string };
 }
 
 /** Ein Mitglied einer gemeinsamen Liste, wie es zuletzt abgeholt wurde */
@@ -421,6 +442,10 @@ export interface Occasion {
 export const LINK_SOURCE_ID = 'link';
 export const LINK_SOURCE_NAME = 'Karten per Link';
 
+/** Karten, die mir jemand ohne App zurückgeschickt hat */
+export const REPLY_SOURCE_ID = 'reply';
+export const REPLY_SOURCE_NAME = 'Zurückgeschickte Karten';
+
 export function groupSourceId(groupId: string): string {
   return `group:${groupId}`;
 }
@@ -458,6 +483,8 @@ export interface AppState {
   groups?: Record<string, SharedGroup>;
   /** Anlässe, für die ich Postanschriften einsammle (ab App 0.9) */
   occasions?: Record<string, Occasion>;
+  /** Karten, die auf meinen Link hin zurückkamen und auf mich warten (ab App 0.10) */
+  received?: Record<string, ReceivedCard>;
 }
 
 // --- Nachrichten zwischen zwei Geräten ---
@@ -469,6 +496,13 @@ export interface HelloMessage {
   schemaVersion: string;
   /** Einmalwert, den die Gegenseite zum Nachweis ihrer Identität signiert */
   nonce?: string;
+  /** Fassung des Identitätsnachweises (siehe p2p/auth.ts) */
+  auth?: number;
+}
+
+/** "Ich bin die Person, die ihr Adressbuch wiederherstellt: Gib mir deinen Teil" */
+export interface RecoverAskMessage {
+  type: 'RECOVER_ASK';
 }
 
 export interface AuthMessage {
@@ -593,6 +627,7 @@ export type P2PMessage =
   | IntroAckMessage
   | HelloMessage
   | AuthMessage
+  | RecoverAskMessage
   | PolicyMessage
   | StateHashMessage
   | PatchMessage

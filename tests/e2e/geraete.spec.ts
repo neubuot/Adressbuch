@@ -9,6 +9,7 @@ import { openApp, onboard, fillCard, connect, sectionByTitle, CONNECT_TIMEOUT } 
 
 /** Das neue Gerät zeigt den Code, das vorhandene gibt ihn ein; beide zeigen danach die Prüfzahl */
 async function beginPairing(existing: Page, fresh: Page): Promise<string> {
+  await fresh.getByText('Ich habe schon ein Adressbuch').click();
   await fresh.getByRole('link', { name: /möchte dieses Gerät koppeln/ }).click();
   await expect(fresh.getByTestId('pair-code')).toHaveText(/^[A-Z0-9]{4}-[A-Z0-9]{4}$/);
   const code = ((await fresh.getByTestId('pair-code').textContent()) ?? '').replace(/[^A-Z0-9]/g, '');

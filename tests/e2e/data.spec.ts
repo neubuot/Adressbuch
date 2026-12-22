@@ -98,7 +98,7 @@ test('Daten im alten Schema werden beim Start migriert, nichts geht verloren', a
   // Kontakt: Bezeichnung, empfangene Angaben, Freigabe, Tag, Zeitstempel
   await page.goto('/#/');
   const row = page.getByRole('link', { name: /Tante Anna/ });
-  await expect(row).toContainText('Wartet auf Verbindung'); // nicht mehr fälschlich "verbunden"
+  await expect(row).toContainText('Gerade offline'); // nicht mehr fälschlich "verbunden"
   await row.click();
   const angaben = sectionByTitle(page, 'Angaben');
   await expect(angaben).toContainText('anna@example.org');
@@ -331,6 +331,7 @@ test('Verschlüsselte Sicherung lässt sich auf einem anderen Gerät wiederherst
 
   // Zweites, leeres Gerät: direkt vom Einstieg aus wiederherstellen
   const second = await openApp(browser);
+  await second.page.getByText('Ich habe schon ein Adressbuch').click();
   await second.page.getByRole('link', { name: /Sicherung wiederherstellen/ }).click();
   await second.page.getByLabel('Sicherungsdatei').setInputFiles({ name: 'sicherung.adressbuch', mimeType: 'application/json', buffer: Buffer.from(content) });
   await second.page.getByLabel('Passwort der Sicherung').fill('falsches passwort');

@@ -117,7 +117,7 @@ export const TagsView: React.FC = () => {
           <ul className="list">
             {tags.map((tag) =>
               editing?.id === tag.id ? (
-                <li key={tag.id} style={{ padding: 'var(--s-4) 0', borderBottom: '1px solid var(--c-line)' }}>
+                <li key={tag.id} style={{ padding: 'var(--s-4)' }}>
                   <form className="stack" onSubmit={saveEdit}>
                     <div className="field">
                       <label className="field-label" htmlFor="edit-tag-name">

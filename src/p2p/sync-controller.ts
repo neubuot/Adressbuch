@@ -26,6 +26,7 @@ import { MAX_VAULT_CHARS, sealVault } from '../trust/vault';
 import { splitText, TextAssembler } from '../trust/chunks';
 import { enterPresence, leavePresence } from '../store/presence';
 import { OwnSync, type OwnSyncState } from '../own/own-sync';
+import { AUTH_VERSION, authText } from './auth';
 
 /**
  * `self`: Die Gegenseite ist ein anderes eigenes Gerät (derselbe Schlüssel).
@@ -51,6 +52,8 @@ export interface SyncHost {
   onRejected(sessionId: string): void;
   /** Die Verbindung dient einer Wiederherstellung über Vertraute und steht */
   onRecoveryLinked(sessionId: string): Promise<void>;
+  /** Die Gegenseite bittet um den Teil, den dieses Gerät aufbewahrt */
+  onRecoveryAsked(sessionId: string): Promise<void>;
   /** Ein Vertrauter hat seinen Teil übergeben; true, wenn er angenommen wurde */
   onRecoveryPiece(sessionId: string, piece: VaultPiece, from: string): Promise<boolean>;
   /** Die Gegenseite hat den übergebenen Teil bestätigt */
@@ -67,10 +70,6 @@ const VAULT_MAX_AGE_MS = 24 * 60 * 60 * 1000;
 
 const NO_CARD_YET = 'none';
 
-function authText(nonce: string, pubKey: string): string {
-  return `p2p-adressbuch-auth|${nonce}|${pubKey}`;
-}
-
 export class SyncController {
   private readonly localNonce = createNonce();
   private remotePubKey: string | null = null;
@@ -78,6 +77,8 @@ export class SyncController {
   private connectionId: string | null = null;
   private ready = false;
   private incompatible = false;
+  /** Die Gegenseite hat nachgewiesen, dass ihr der genannte Schlüssel gehört */
+  private authenticated = false;
   private destroyed = false;
   private lastSentHash: string | null = null;
   /** Vorstellungen, die in dieser Verbindung schon gesendet wurden */
@@ -108,6 +109,11 @@ export class SyncController {
     });
   }
 
+  /** Bittet einen Vertrauten um seinen Teil */
+  askForPiece(): void {
+    if (this.recoveryMode) this.peerConnection.send({ type: 'RECOVER_ASK' });
+  }
+
   /** Startet den Ablauf, sobald die direkte Verbindung steht */
   start(): void {
     this.peerConnection.send({
@@ -116,6 +122,7 @@ export class SyncController {
       appVersion: APP_VERSION,
       schemaVersion: SCHEMA_VERSION,
       nonce: this.localNonce,
+      auth: AUTH_VERSION,
     });
   }
 
@@ -124,7 +131,7 @@ export class SyncController {
 
     switch (message.type) {
       case 'HELLO':
-        await this.handleHello(message.pubKey, message.schemaVersion, message.nonce);
+        await this.handleHello(message.pubKey, message.schemaVersion, message.nonce, message.auth);
         break;
       case 'AUTH':
         await this.handleAuth(message.signature);
@@ -159,6 +166,9 @@ export class SyncController {
       case 'RECOVER_ACK':
         if (this.recoveryMode) this.host.onRecoveryDelivered(this.sessionId);
         break;
+      case 'RECOVER_ASK':
+        if (this.recoveryMode) await this.host.onRecoveryAsked(this.sessionId);
+        break;
       case 'VAULT_DROP':
         if (this.ready && this.connectionId) {
           await deleteCustody(this.connectionId);
@@ -191,7 +201,7 @@ export class SyncController {
     }
   }
 
-  private async handleHello(pubKey: unknown, schemaVersion: unknown, nonce: unknown): Promise<void> {
+  private async handleHello(pubKey: unknown, schemaVersion: unknown, nonce: unknown, auth: unknown): Promise<void> {
     if (this.remotePubKey) return;
     if (typeof pubKey !== 'string' || pubKey.length < 16 || pubKey.length > 1000) return;
 
@@ -199,17 +209,21 @@ export class SyncController {
     const connectionId = await createFingerprint(pubKey);
 
     if (!isSchemaCompatible(typeof schemaVersion === 'string' ? schemaVersion : undefined)) {
-      // Andere Hauptversion: nichts senden, nichts annehmen
+      // Andere Hauptversion: keine Daten senden, keine annehmen. Gemerkt wird
+      // das erst, wenn die Gegenseite nachgewiesen hat, wer sie ist.
       this.incompatible = true;
-      this.connectionId = connectionId;
-      if (store.getDoc().connections[connectionId]) {
-        await store.updateConnection(connectionId, { incompatible: true });
-      }
+      this.host.onIncompatible(this.sessionId, connectionId);
+    }
+    if (auth !== AUTH_VERSION) {
+      // Eine ältere App kann sich nicht sicher ausweisen
+      this.incompatible = true;
       this.host.onIncompatible(this.sessionId, connectionId);
       return;
     }
 
-    if (typeof nonce !== 'string' || nonce.length < 8 || nonce.length > 200) {
+    const line = this.peerConnection.getLineBinding();
+    // Der eigene Einmalwert kommt nur zurück, wenn jemand die Nachrichten spiegelt
+    if (!line || typeof nonce !== 'string' || nonce.length < 8 || nonce.length > 200 || nonce === this.localNonce) {
       this.host.onRejected(this.sessionId);
       return;
     }
@@ -217,18 +231,26 @@ export class SyncController {
 
     const signature = await signText(
       this.host.localPrivateKey,
-      authText(nonce, this.host.localPubKey)
+      authText(
+        { pubKey: this.host.localPubKey, nonce: this.localNonce, line: line.local },
+        { pubKey, nonce, line: line.remote }
+      )
     );
     this.peerConnection.send({ type: 'AUTH', signature });
   }
 
   private async handleAuth(signature: unknown): Promise<void> {
-    if (this.ready || this.incompatible || !this.remotePubKey || !this.remoteNonce) return;
+    if (this.ready || this.authenticated || !this.remotePubKey || !this.remoteNonce) return;
     if (typeof signature !== 'string') return;
+    const line = this.peerConnection.getLineBinding();
+    if (!line) return;
 
     const valid = await verifyText(
       this.remotePubKey,
-      authText(this.localNonce, this.remotePubKey),
+      authText(
+        { pubKey: this.remotePubKey, nonce: this.remoteNonce, line: line.remote },
+        { pubKey: this.host.localPubKey, nonce: this.localNonce, line: line.local }
+      ),
       signature
     );
     if (!valid) {
@@ -237,7 +259,15 @@ export class SyncController {
       return;
     }
 
+    this.authenticated = true;
+
     const connectionId = await createFingerprint(this.remotePubKey);
+    if (this.incompatible) {
+      if (store.getDoc().connections[connectionId]) {
+        await store.updateConnection(connectionId, { incompatible: true });
+      }
+      return;
+    }
     const decision = await this.host.resolveContact(this.sessionId, connectionId, this.remotePubKey);
     if (this.destroyed) return;
     if (decision === 'reject') {

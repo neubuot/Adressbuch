@@ -108,7 +108,7 @@ export interface GuestAnswer {
   n: number;
 }
 
-async function answerKey(own: CryptoKey, peer: CryptoKey, slot: string, guestKey: string): Promise<CryptoKey> {
+async function answerKey(own: CryptoKey, peer: CryptoKey, slot: string, guestKey: string, label: string): Promise<CryptoKey> {
   const bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: peer }, own, 256);
   const secret = await crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveKey']);
   return crypto.subtle.deriveKey(
@@ -116,7 +116,7 @@ async function answerKey(own: CryptoKey, peer: CryptoKey, slot: string, guestKey
       name: 'HKDF',
       hash: 'SHA-256',
       salt: new Uint8Array(32),
-      info: new TextEncoder().encode(`p2p-adressbuch|antwort|v1|${slot}|${guestKey}`),
+      info: new TextEncoder().encode(`p2p-adressbuch|${label}|v1|${slot}|${guestKey}`),
     },
     secret,
     { name: 'AES-GCM', length: 256 },
@@ -125,15 +125,18 @@ async function answerKey(own: CryptoKey, peer: CryptoKey, slot: string, guestKey
   );
 }
 
-/** Verschlüsselt die Antwort so, dass nur der Fragende sie lesen kann */
-export async function sealAnswer(target: SealedSlot, requesterPublicKey: string, answer: GuestAnswer): Promise<string> {
+/**
+ * Verschlüsselt einen Inhalt so, dass ihn nur der Inhaber eines öffentlichen
+ * Schlüssels lesen kann. `label` trennt die Zwecke voneinander.
+ */
+export async function sealForKey(target: SealedSlot, publicKey: string, content: unknown, label: string): Promise<string> {
   const guest = await crypto.subtle.generateKey(ECDH, false, ['deriveBits']);
   const guestKey = arrayBufferToBase64(await crypto.subtle.exportKey('raw', guest.publicKey));
-  const requester = await crypto.subtle.importKey('spki', base64ToArrayBuffer(requesterPublicKey), ECDH, false, []);
-  const key = await answerKey(guest.privateKey, requester, target.slot, guestKey);
+  const requester = await crypto.subtle.importKey('spki', base64ToArrayBuffer(publicKey), ECDH, false, []);
+  const key = await answerKey(guest.privateKey, requester, target.slot, guestKey, label);
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const cipher = new Uint8Array(
-    await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(answer)))
+    await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, new TextEncoder().encode(JSON.stringify(content)))
   );
   const data = new Uint8Array(iv.length + cipher.length);
   data.set(iv);
@@ -141,19 +144,40 @@ export async function sealAnswer(target: SealedSlot, requesterPublicKey: string,
   return sealShared(target, { t: 'antwort', e: guestKey, d: arrayBufferToBase64(data.buffer as ArrayBuffer) });
 }
 
-/** Öffnet eine Antwort mit dem privaten Schlüssel des Fragenden. null, wenn sie nicht passt. */
-export async function openAnswer(target: SealedSlot, keyPair: KeyPair, data: string): Promise<GuestAnswer | null> {
+/** Gegenstück zu `sealForKey`. null, wenn sich der Inhalt nicht öffnen lässt. */
+export async function openForKey(
+  target: SealedSlot,
+  keyPair: KeyPair,
+  data: string,
+  label: string
+): Promise<Record<string, unknown> | null> {
   try {
     const outer = await openShared(target, data);
     if (!outer || outer.t !== 'antwort' || typeof outer.e !== 'string' || typeof outer.d !== 'string') return null;
     if (outer.e.length > 200 || outer.d.length > 20000) return null;
     const own = await crypto.subtle.importKey('pkcs8', base64ToArrayBuffer(keyPair.privateKey), ECDH, false, ['deriveBits']);
     const guest = await crypto.subtle.importKey('raw', base64ToArrayBuffer(outer.e), ECDH, false, []);
-    const key = await answerKey(own, guest, target.slot, outer.e);
+    const key = await answerKey(own, guest, target.slot, outer.e, label);
     const bytes = new Uint8Array(base64ToArrayBuffer(outer.d));
     if (bytes.length < 12 + 16) return null;
     const plain = await crypto.subtle.decrypt({ name: 'AES-GCM', iv: bytes.slice(0, 12) }, key, bytes.slice(12));
-    const content = JSON.parse(new TextDecoder().decode(plain)) as Record<string, unknown>;
+    const content: unknown = JSON.parse(new TextDecoder().decode(plain));
+    return content && typeof content === 'object' ? (content as Record<string, unknown>) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** Verschlüsselt die Antwort so, dass nur der Fragende sie lesen kann */
+export function sealAnswer(target: SealedSlot, requesterPublicKey: string, answer: GuestAnswer): Promise<string> {
+  return sealForKey(target, requesterPublicKey, answer, 'antwort');
+}
+
+/** Öffnet eine Antwort mit dem privaten Schlüssel des Fragenden. null, wenn sie nicht passt. */
+export async function openAnswer(target: SealedSlot, keyPair: KeyPair, data: string): Promise<GuestAnswer | null> {
+  try {
+    const content = await openForKey(target, keyPair, data, 'antwort');
+    if (!content) return null;
     const mode = content.mode;
     if (mode !== 'once' && mode !== 'confirmed' && mode !== 'link') return null;
     const n = typeof content.n === 'number' && Number.isFinite(content.n) ? content.n : 0;

@@ -15,6 +15,7 @@ import { href, navigate } from '../router';
 import {
   contactName,
   contactState,
+  daysUntilBirthday,
   formatDate,
   formatDateTime,
   todayIso,
@@ -22,9 +23,11 @@ import {
 import { describeShare, PRIVATE_FIELDS, getFieldLabel } from '../model/fields';
 import { describeChange } from '../model/activity';
 import { activeLimit, effectiveFields, projectFields, sanitizeLimit } from '../utils/policy';
-import { mailHref, mapHref, phoneHref, saveToAddressBook } from '../model/actions';
+import { mapHref, phoneHref, saveToAddressBook } from '../model/actions';
 import { ADDRESS_CARD_FIELDS, type AddressCardField, type ContactPrivate, type ContactPrivateField, type RemoteCard } from '../types';
 import { mergeRecords } from '../model/merge';
+import { Icon } from '../ui/Icon';
+import { channelsFor } from '../model/message';
 import { deleteCustody } from '../trust/custody';
 
 type Dialog = 'revoke' | 'remove' | null;
@@ -105,8 +108,9 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
   };
 
   const tel = phoneHref(card);
-  const mail = mailHref(card);
+  const channels = channelsFor(card);
   const map = mapHref(card);
+  const birthdayToday = daysUntilBirthday(card?.birthday ?? '')?.inDays === 0;
 
   const savePrivate = async (field: ContactPrivateField, value: string) => {
     if ((connection.private?.[field] ?? '') === value) return;
@@ -203,7 +207,7 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
 
   return (
     <Page title={name} back={{ href: href(), label: 'Kontakte' }}>
-      <div className="row" style={{ borderBottom: 0, paddingTop: 0 }}>
+      <div className="contact-head">
         <Avatar name={name} large />
         <div className="row-main">
           <p className={`state state-${state.kind}`}>{state.label}</p>
@@ -211,28 +215,57 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
         </div>
       </div>
 
-      {(tel || mail || map || hasCard) && (
-        <div className="actions-grid" style={{ marginTop: 'var(--s-4)' }}>
+      {(tel || channels.length > 0 || map || hasCard) && (
+        <div className="quick">
           {tel && (
-            <a className="btn" href={tel}>
+            <a className="quick-item" href={tel}>
+              <span className="tile" aria-hidden="true">
+                <Icon name="phone" />
+              </span>
               Anrufen
             </a>
           )}
-          {mail && (
-            <a className="btn" href={mail}>
-              E-Mail
+          {channels.map((channel) => (
+            <a
+              className="quick-item"
+              key={channel.id}
+              href={channel.href}
+              {...(channel.id === 'whatsapp' ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
+            >
+              <span className="tile" aria-hidden="true">
+                <Icon name={channel.id === 'mail' ? 'mail' : 'message'} />
+              </span>
+              {channel.label}
             </a>
-          )}
+          ))}
           {map && (
-            <a className="btn" href={map} target="_blank" rel="noopener noreferrer">
+            <a className="quick-item" href={map} target="_blank" rel="noopener noreferrer">
+              <span className="tile" aria-hidden="true">
+                <Icon name="map" />
+              </span>
               Karte
             </a>
           )}
           {hasCard && (
-            <button type="button" className="btn" onClick={saveToPhone}>
+            <button type="button" className="quick-item" onClick={saveToPhone}>
+              <span className="tile" aria-hidden="true">
+                <Icon name="save" />
+              </span>
               Ins Telefonbuch
             </button>
           )}
+        </div>
+      )}
+
+      {birthdayToday && (
+        <div className="note note-accent section">
+          <p className="note-title">{name} hat heute Geburtstag</p>
+          <div className="actions">
+            <a className="btn btn-primary" href={href('gratulieren', connectionId)}>
+              <Icon name="cake" />
+              Gratulieren
+            </a>
+          </div>
         </div>
       )}
 
@@ -240,7 +273,7 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
         <div className="note section">
           <p className="note-title">Noch nicht verbunden</p>
           <p className="small">
-            Lade {name} ein. Danach hält sich dieser Eintrag von selbst aktuell; deine Notizen und
+            Lade {name} ein. Danach hält sich dieser Eintrag von selbst aktuell. Deine Notizen und
             Tags bleiben erhalten.
           </p>
           <div className="actions">
@@ -504,7 +537,7 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
           )}
         </dl>
         {changes.length > 0 && (
-          <ul className="list" style={{ borderTop: 0 }}>
+          <ul className="list" style={{ marginTop: 'var(--s-3)' }}>
             {changes.map((entry) => {
               const text = describeChange(entry, name);
               return (

@@ -14,12 +14,15 @@
  *   { "put": { "<fach>": "<daten>" }, "get": { "<fach>": "<bekannter stand oder leer>" } }
  * Antwort
  *   { "put": { "<fach>": "<stand>" }, "got": { "<fach>": { "v": "<stand>", "data": "<daten>" } } }
- * In "got" stehen nur Fächer, deren Stand vom bekannten abweicht.
+ * In "got" stehen nur Fächer, deren Stand vom bekannten abweicht. In "full"
+ * stehen neue Fächer, für die kein Platz war; sie sind später noch einmal zu
+ * versuchen.
  */
 
 import fs from 'node:fs';
 import path from 'node:path';
 import { createHash } from 'node:crypto';
+import { clientAddress } from './address.js';
 
 const SLOT_PATTERN = /^[0-9a-f]{32}$/;
 const DATA_PATTERN = /^[A-Za-z0-9+/=]+$/;
@@ -32,12 +35,18 @@ export const BOX_DEFAULTS = {
   /** Größe einer Anfrage in Bytes */
   maxBodyBytes: 2 * 1024 * 1024,
   /** Fächer insgesamt */
-  maxSlots: 50000,
+  maxSlots: 200000,
+  /** Umfang aller Fächer zusammen in Bytes */
+  maxTotalBytes: 1024 * 1024 * 1024,
+  /** Neue Fächer je Netzadresse und Stunde (Überschreiben zählt nicht) */
+  newSlotsPerHour: 3000,
   /** Verfall nach so vielen Tagen ohne Überschreiben */
   ttlDays: 180,
   /** Anfragen je Netzadresse und Minute */
   ratePerMinute: 120,
 };
+
+const MEMORY_TOTAL_BYTES = 96 * 1024 * 1024;
 
 function versionOf(data) {
   return createHash('sha256').update(data).digest('hex').slice(0, 16);
@@ -47,6 +56,7 @@ function versionOf(data) {
 class MemoryStore {
   constructor() {
     this.slots = new Map();
+    this.bytes = 0;
   }
   count() {
     return this.slots.size;
@@ -58,11 +68,14 @@ class MemoryStore {
     return this.slots.get(slot)?.data ?? null;
   }
   write(slot, data) {
+    this.bytes += data.length - (this.slots.get(slot)?.data.length ?? 0);
     this.slots.set(slot, { data, at: Date.now() });
   }
   sweep(olderThan) {
     for (const [slot, entry] of this.slots) {
-      if (entry.at < olderThan) this.slots.delete(slot);
+      if (entry.at >= olderThan) continue;
+      this.bytes -= entry.data.length;
+      this.slots.delete(slot);
     }
   }
 }
@@ -72,7 +85,15 @@ class FileStore {
   constructor(dir) {
     this.dir = dir;
     fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
-    this.known = new Set(fs.readdirSync(dir).filter((name) => SLOT_PATTERN.test(name)));
+    /** Fach → Größe */
+    this.known = new Map();
+    this.bytes = 0;
+    for (const name of fs.readdirSync(dir)) {
+      if (!SLOT_PATTERN.test(name)) continue;
+      const size = fs.statSync(path.join(dir, name)).size;
+      this.known.set(name, size);
+      this.bytes += size;
+    }
   }
   count() {
     return this.known.size;
@@ -85,7 +106,7 @@ class FileStore {
     try {
       return fs.readFileSync(path.join(this.dir, slot), 'utf8');
     } catch {
-      this.known.delete(slot);
+      this.forget(slot);
       return null;
     }
   }
@@ -94,32 +115,26 @@ class FileStore {
     const temp = `${target}.tmp`;
     fs.writeFileSync(temp, data, { mode: 0o600 });
     fs.renameSync(temp, target);
-    this.known.add(slot);
+    this.bytes += data.length - (this.known.get(slot) ?? 0);
+    this.known.set(slot, data.length);
+  }
+  forget(slot) {
+    this.bytes -= this.known.get(slot) ?? 0;
+    this.known.delete(slot);
   }
   sweep(olderThan) {
-    for (const slot of Array.from(this.known)) {
+    for (const slot of Array.from(this.known.keys())) {
       try {
         const file = path.join(this.dir, slot);
         if (fs.statSync(file).mtimeMs < olderThan) {
           fs.unlinkSync(file);
-          this.known.delete(slot);
+          this.forget(slot);
         }
       } catch {
-        this.known.delete(slot);
+        this.forget(slot);
       }
     }
   }
-}
-
-function clientAddress(req) {
-  const socketAddress = req.socket.remoteAddress || '';
-  const local = socketAddress === '127.0.0.1' || socketAddress === '::1' || socketAddress === '::ffff:127.0.0.1';
-  // Nur einem Reverse-Proxy auf demselben Rechner wird die weitergereichte Adresse geglaubt
-  if (local) {
-    const forwarded = String(req.headers['x-forwarded-for'] || '').split(',').pop().trim();
-    if (forwarded) return forwarded;
-  }
-  return socketAddress;
 }
 
 function readBody(req, maxBytes) {
@@ -145,13 +160,17 @@ function readBody(req, maxBytes) {
  * Gibt `handle(req, res)` zurück (true, wenn die Anfrage zum Postfach gehörte).
  */
 export function createBox({ dir = '', limits = {} } = {}) {
-  const config = { ...BOX_DEFAULTS, ...limits };
+  // Ohne Ordner liegt alles im Arbeitsspeicher: dort deutlich weniger zulassen
+  const config = { ...BOX_DEFAULTS, ...(dir ? {} : { maxTotalBytes: MEMORY_TOTAL_BYTES }), ...limits };
   const storage = dir ? new FileStore(dir) : new MemoryStore();
   const buckets = new Map();
+  /** Netzadresse → neue Fächer in dieser Stunde */
+  let created = new Map();
 
   const ttlMs = config.ttlDays * 24 * 60 * 60 * 1000;
   const sweepTimer = setInterval(() => {
     storage.sweep(Date.now() - ttlMs);
+    created = new Map();
     const cutoff = Date.now() - 2 * 60 * 1000;
     for (const [address, bucket] of buckets) {
       if (bucket.start < cutoff) buckets.delete(address);
@@ -169,6 +188,15 @@ export function createBox({ dir = '', limits = {} } = {}) {
     }
     bucket.count++;
     return bucket.count <= config.ratePerMinute;
+  }
+
+  function hasRoomFor(address, size) {
+    if (storage.count() >= config.maxSlots || storage.bytes + size > config.maxTotalBytes) return false;
+    if (!address) return true;
+    const count = created.get(address) ?? 0;
+    if (count >= config.newSlotsPerHour) return false;
+    created.set(address, count + 1);
+    return true;
   }
 
   function reply(res, status, body) {
@@ -204,7 +232,8 @@ export function createBox({ dir = '', limits = {} } = {}) {
       reply(res, 405, { error: 'Nur POST' });
       return true;
     }
-    if (!allowed(clientAddress(req))) {
+    const address = clientAddress(req);
+    if (!allowed(address)) {
       reply(res, 429, { error: 'Zu viele Anfragen' });
       return true;
     }
@@ -223,13 +252,16 @@ export function createBox({ dir = '', limits = {} } = {}) {
       return true;
     }
 
-    const result = { put: {}, got: {} };
+    const result = { put: {}, got: {}, full: [] };
     try {
       for (const [slot, data] of put) {
         if (!SLOT_PATTERN.test(slot)) continue;
         if (typeof data !== 'string' || data.length === 0 || data.length > config.maxDataChars) continue;
         if (!DATA_PATTERN.test(data)) continue;
-        if (!storage.has(slot) && storage.count() >= config.maxSlots) continue;
+        if (!storage.has(slot) && !hasRoomFor(address, data.length)) {
+          result.full.push(slot);
+          continue;
+        }
         storage.write(slot, data);
         result.put[slot] = versionOf(data);
       }

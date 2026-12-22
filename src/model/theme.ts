@@ -25,7 +25,7 @@ export function applyTheme(theme: Theme): void {
     theme === 'dark' || (theme === 'auto' && window.matchMedia('(prefers-color-scheme: dark)').matches);
   document
     .querySelector('meta[name="theme-color"]')
-    ?.setAttribute('content', dark ? '#151514' : '#f1efe9');
+    ?.setAttribute('content', dark ? '#151412' : '#f5f2ec');
 }
 
 export function setTheme(theme: Theme): void {
