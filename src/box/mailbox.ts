@@ -35,12 +35,19 @@ interface SlotState {
   inV?: string;
   /** Laufende Nummer des zuletzt übernommenen Stands */
   inN?: number;
+  /** Wann zuletzt abgelegt wurde */
+  at?: number;
 }
+
+/** Fächer verfallen beim Dienst nach 180 Tagen ohne Überschreiben */
+const REFRESH_MS = 30 * 24 * 60 * 60 * 1000;
 
 export type MailboxStatus = 'idle' | 'ok' | 'unavailable' | 'off';
 
 interface BoxResponse {
   put?: Record<string, string>;
+  /** Neue Fächer, für die der Dienst keinen Platz hatte */
+  full?: string[];
   got?: Record<string, { v: string; data: string }>;
 }
 
@@ -163,7 +170,7 @@ export class Mailbox {
 
   private linked(): Connection[] {
     return Object.values(store.getDoc().connections).filter(
-      (connection) => connection.kind !== 'local' && !!connection.peerPubKey && !connection.incompatible
+      (connection) => connection.kind !== 'local' && !!connection.peerPubKey
     );
   }
 
@@ -192,8 +199,9 @@ export class Mailbox {
       body: JSON.stringify(body),
     });
     if (!response.ok) throw new Error(`Postfach antwortet mit ${response.status}`);
-    this.status = 'ok';
-    return (await response.json()) as BoxResponse;
+    const result = (await response.json()) as BoxResponse;
+    this.status = result.full?.length ? 'unavailable' : 'ok';
+    return result;
   }
 
   /** Legt für jeden Kontakt den aktuellen Stand ab, wenn er sich geändert hat */
@@ -213,13 +221,15 @@ export class Mailbox {
     }
     if (pruned) this.saveState();
 
+    const now = Date.now();
     const pending: Array<{ id: string; slot: string; data: string; hash: string; n: number }> = [];
     for (const connection of connections) {
       const fields = projectFields(doc.myCard, effectiveFields(connection));
       const limit = activeLimit(connection);
       const hash = stableHash(shareState(fields, limit));
       const entry = this.state[connection.id] ?? {};
-      if (entry.out === hash) continue;
+      // Fächer verfallen beim Dienst; auch ein unveränderter Stand wird deshalb ab und zu erneuert
+      if (entry.out === hash && now - (entry.at ?? 0) < REFRESH_MS) continue;
       const channels = await this.channelsFor(connection);
       if (!channels) continue;
       const n = Math.max(Date.now(), (entry.n ?? 0) + 1);
@@ -239,7 +249,7 @@ export class Mailbox {
       const result = await this.post({ put: Object.fromEntries(chunk.map((item) => [item.slot, item.data])) });
       for (const item of chunk) {
         if (!result.put?.[item.slot]) continue;
-        this.state[item.id] = { ...(this.state[item.id] ?? {}), out: item.hash, n: item.n };
+        this.state[item.id] = { ...(this.state[item.id] ?? {}), out: item.hash, n: item.n, at: now };
       }
       this.saveState();
     }
@@ -276,7 +286,11 @@ export class Mailbox {
     if (!content || typeof content !== 'object' || content.t !== 'karte') return;
     const n = content.n;
     if (typeof n !== 'number' || !Number.isFinite(n) || n <= (entry.inN ?? 0)) return;
-    if (!isSchemaCompatible(typeof content.schemaVersion === 'string' ? content.schemaVersion : undefined)) return;
+    if (!isSchemaCompatible(typeof content.schemaVersion === 'string' ? content.schemaVersion : undefined)) {
+      // Nicht als abgeholt merken: Nach dem nächsten App-Update passt es vielleicht
+      this.state[connectionId] = entry;
+      return;
+    }
 
     const connection = store.getDoc().connections[connectionId];
     if (!connection) return;

@@ -21,6 +21,8 @@
  *   BOX_DIR     Ordner für die Fächer des Postfachs. Ohne Angabe liegen sie nur im
  *               Arbeitsspeicher und gehen beim Neustart verloren. "off" schaltet das Postfach ab.
  *   BOX_RATE    Anfragen an das Postfach je Netzadresse und Minute (Standard 120)
+ *   BOX_SLOTS   Fächer des Postfachs insgesamt (Standard 200000)
+ *   BOX_MB      Umfang aller Fächer zusammen in MB (Standard 1024, im Arbeitsspeicher 96)
  */
 
 import http from 'node:http';
@@ -28,7 +30,9 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
+import { pipeline } from 'node:stream';
 import { createBox } from './box.js';
+import { clientAddress, createAllowance } from './address.js';
 
 const PORT = Number(process.env.PORT || 8080);
 const HOST = process.env.HOST || undefined;
@@ -40,16 +44,32 @@ const STATIC_DIR =
 
 const BOX_DIR = process.env.BOX_DIR || '';
 // Anfragen an das Postfach je Netzadresse und Minute; ohne Angabe gilt die Vorgabe
-const BOX_RATE = Number.parseInt(process.env.BOX_RATE || '', 10);
+const positive = (value) => {
+  const number = Number.parseInt(value || '', 10);
+  return Number.isInteger(number) && number > 0 ? number : null;
+};
+const BOX_RATE = positive(process.env.BOX_RATE);
+const BOX_SLOTS = positive(process.env.BOX_SLOTS);
+const BOX_MB = positive(process.env.BOX_MB);
 const box =
   BOX_DIR === 'off'
     ? null
     : createBox({
         dir: BOX_DIR ? path.resolve(BOX_DIR) : '',
-        limits: Number.isInteger(BOX_RATE) && BOX_RATE > 0 ? { ratePerMinute: BOX_RATE } : {},
+        limits: {
+          ...(BOX_RATE ? { ratePerMinute: BOX_RATE } : {}),
+          ...(BOX_SLOTS ? { maxSlots: BOX_SLOTS } : {}),
+          ...(BOX_MB ? { maxTotalBytes: BOX_MB * 1024 * 1024 } : {}),
+        },
       });
 
-const MAX_MESSAGE_BYTES = 64 * 1024;
+const MAX_MESSAGE_BYTES = 32 * 1024;
+/** So viel darf bei einem langsamen Empfänger höchstens warten */
+const MAX_BUFFERED_BYTES = 1024 * 1024;
+/** Mobilfunknetze bündeln viele Nutzer hinter einer Adresse: nicht zu eng */
+const MAX_SOCKETS_PER_ADDRESS = 300;
+const NEW_SOCKETS_PER_ADDRESS = { burst: 200, perSecond: 3 };
+const REGISTER_TIMEOUT_MS = 10000;
 const MAX_ROOMS_PER_PEER = 2000;
 const MAX_PEERS_PER_ROOM = 8;
 const HEARTBEAT_MS = 30000;
@@ -130,7 +150,8 @@ function serveStatic(req, res) {
     res.end();
     return;
   }
-  fs.createReadStream(filePath).pipe(res);
+  // pipeline schließt die Datei auch dann, wenn der Abruf abgebrochen wird
+  pipeline(fs.createReadStream(filePath), res, () => {});
 }
 
 const server = http.createServer((req, res) => {
@@ -154,16 +175,49 @@ const server = http.createServer((req, res) => {
 
 /** Sitzungs-ID → WebSocket */
 const peers = new Map();
+/** Netzadresse → offene Verbindungen und Zähler für neue */
+const addresses = new Map();
 /** Raumcode → Set<Sitzungs-ID> */
 const rooms = new Map();
 
 const wss = new WebSocketServer({ server, maxPayload: MAX_MESSAGE_BYTES });
 
 function send(ws, message) {
-  if (ws && ws.readyState === ws.OPEN) {
-    ws.send(JSON.stringify(message));
+  if (!ws || ws.readyState !== ws.OPEN) return;
+  if (ws.bufferedAmount > MAX_BUFFERED_BYTES) {
+    ws.terminate();
+    return;
   }
+  ws.send(JSON.stringify(message));
 }
+
+/** Zählt eine neue Verbindung; false, wenn von dieser Adresse zu viele kommen */
+function admit(ws, address) {
+  if (!address) return true;
+  let entry = addresses.get(address);
+  if (!entry) {
+    entry = { open: 0, seen: 0, allow: createAllowance(NEW_SOCKETS_PER_ADDRESS.burst, NEW_SOCKETS_PER_ADDRESS.perSecond) };
+    addresses.set(address, entry);
+  }
+  entry.seen = Date.now();
+  if (entry.open >= MAX_SOCKETS_PER_ADDRESS || !entry.allow()) return false;
+  entry.open++;
+  ws.on('close', () => {
+    entry.open--;
+  });
+  return true;
+}
+
+/** Beendet, was zu einer Verbindung gehört. Wirkt je Verbindung nur einmal. */
+function signOff(ws) {
+  const { peerId, joinedRooms } = ws.session;
+  if (!peerId) return;
+  ws.session.peerId = null;
+  for (const roomCode of Array.from(joinedRooms)) leaveRoom(peerId, roomCode, joinedRooms);
+  if (peers.get(peerId) === ws) peers.delete(peerId);
+}
+
+const text = (value) => (typeof value === 'string' ? value : '');
 
 function leaveRoom(peerId, roomCode, joinedRooms) {
   const room = rooms.get(roomCode);
@@ -176,15 +230,39 @@ function leaveRoom(peerId, roomCode, joinedRooms) {
   if (room.size === 0) rooms.delete(roomCode);
 }
 
-wss.on('connection', (ws) => {
-  let peerId = null;
+wss.on('connection', (ws, req) => {
+  ws.on('error', () => {
+    // close folgt und räumt auf
+  });
+  if (!admit(ws, clientAddress(req))) {
+    ws.close(1013, 'Zu viele Verbindungen');
+    return;
+  }
   const joinedRooms = new Set();
+  ws.session = { peerId: null, secret: '', joinedRooms };
+  // Beim Start betritt eine App alle Räume auf einmal, danach nur noch einzelne
+  const allowRoom = createAllowance(2 * MAX_ROOMS_PER_PEER, 20);
+  const allowSignal = createAllowance(1000, 30);
+  const registerTimer = setTimeout(() => {
+    if (!ws.session.peerId) ws.terminate();
+  }, REGISTER_TIMEOUT_MS);
   ws.isAlive = true;
   ws.on('pong', () => {
     ws.isAlive = true;
   });
 
   ws.on('message', (data) => {
+    try {
+      handleMessage(data);
+    } catch (error) {
+      // Eine einzelne Nachricht darf den Dienst nicht beenden
+      console.warn('Nachricht verworfen:', error instanceof Error ? error.message : error);
+      ws.terminate();
+    }
+  });
+
+  function handleMessage(data) {
+    const { peerId } = ws.session;
     let message;
     try {
       message = JSON.parse(data.toString());
@@ -197,23 +275,34 @@ wss.on('connection', (ws) => {
     switch (message.type) {
       case 'register': {
         if (peerId) return;
-        const id = String(message.peerId || '');
+        const id = text(message.peerId);
+        const secret = text(message.secret).slice(0, 128);
         if (!/^[A-Za-z0-9_-]{8,128}$/.test(id)) {
           send(ws, { type: 'error', error: 'Ungültige Kennung' });
           return;
         }
-        // Eine frühere Verbindung mit derselben Kennung wird ersetzt
+        // Eine frühere Verbindung desselben Geräts wird ersetzt und sofort
+        // abgemeldet. Sonst räumte ihr spätes Ende die neue mit ab.
         const previous = peers.get(id);
-        if (previous && previous !== ws) previous.close();
-        peerId = id;
-        peers.set(peerId, ws);
-        send(ws, { type: 'registered', peerId });
+        if (previous) {
+          if (previous.session.secret !== secret) {
+            send(ws, { type: 'error', error: 'Kennung ist vergeben' });
+            return;
+          }
+          signOff(previous);
+          previous.terminate();
+        }
+        ws.session.peerId = id;
+        ws.session.secret = secret;
+        clearTimeout(registerTimer);
+        peers.set(id, ws);
+        send(ws, { type: 'registered', peerId: id });
         break;
       }
 
       case 'join-room': {
-        if (!peerId) return;
-        const roomCode = String(message.roomCode || '');
+        if (!peerId || !allowRoom()) return;
+        const roomCode = text(message.roomCode);
         if (!/^[A-Za-z0-9_-]{4,64}$/.test(roomCode)) return;
         if (joinedRooms.has(roomCode)) return;
         if (joinedRooms.size >= MAX_ROOMS_PER_PEER) {
@@ -245,7 +334,7 @@ wss.on('connection', (ws) => {
       case 'leave-room': {
         if (!peerId) return;
         if (message.roomCode) {
-          leaveRoom(peerId, String(message.roomCode), joinedRooms);
+          leaveRoom(peerId, text(message.roomCode), joinedRooms);
         } else {
           for (const roomCode of Array.from(joinedRooms)) leaveRoom(peerId, roomCode, joinedRooms);
         }
@@ -253,8 +342,8 @@ wss.on('connection', (ws) => {
       }
 
       case 'signal': {
-        if (!peerId) return;
-        const targetPeerId = String(message.targetPeerId || '');
+        if (!peerId || !allowSignal()) return;
+        const targetPeerId = text(message.targetPeerId);
         const target = peers.get(targetPeerId);
         // Nur an Geräte weiterleiten, mit denen ein gemeinsamer Raum besteht
         const shareRoom = Array.from(joinedRooms).some((roomCode) =>
@@ -271,16 +360,11 @@ wss.on('connection', (ws) => {
       default:
         break;
     }
-  });
+  }
 
   ws.on('close', () => {
-    if (!peerId) return;
-    for (const roomCode of Array.from(joinedRooms)) leaveRoom(peerId, roomCode, joinedRooms);
-    if (peers.get(peerId) === ws) peers.delete(peerId);
-  });
-
-  ws.on('error', () => {
-    // close folgt und räumt auf
+    clearTimeout(registerTimer);
+    signOff(ws);
   });
 });
 
@@ -293,6 +377,9 @@ const heartbeat = setInterval(() => {
     }
     ws.isAlive = false;
     ws.ping();
+  }
+  for (const [address, entry] of addresses) {
+    if (entry.open === 0 && Date.now() - entry.seen > 10 * 60 * 1000) addresses.delete(address);
   }
 }, HEARTBEAT_MS);
 

@@ -4,6 +4,7 @@
 
 import { useState } from 'react';
 import { useAppContext } from '../context/AppContext';
+import { forgetBoxState } from '../box/reset';
 import { store } from '../store/automerge-store';
 import { Page, Section } from '../ui/Page';
 import { ConfirmDialog } from '../ui/Dialog';
@@ -141,6 +142,7 @@ export const BackupView: React.FC = () => {
     setPending(null);
     try {
       await store.replaceWith(content.snapshot);
+      forgetBoxState();
       if (content.keyPair) {
         localStorage.setItem(KEYPAIR_KEY, JSON.stringify(content.keyPair));
       }

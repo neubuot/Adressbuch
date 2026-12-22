@@ -4,6 +4,7 @@
 
 import * as Automerge from '@automerge/automerge';
 import { db, type StoredDocument } from './db';
+import { forgetChanges, noteChange, openChanges } from './journal';
 import {
   ADDRESS_CARD_FIELDS,
   CONTACT_PRIVATE_FIELDS,
@@ -48,9 +49,17 @@ const MAX_ACTIVITY_ENTRIES = 300;
  * Warum der Store nicht beschreibbar ist:
  * - `newer`: Die Daten stammen von einer neueren App-Version.
  * - `unreadable`: Die gespeicherten Daten konnten nicht gelesen werden.
- * In beiden Fällen wird nichts überschrieben.
+ * - `replaced`: In einem anderen Fenster wurde eine Sicherung eingespielt.
+ * In allen Fällen wird nichts überschrieben.
  */
-export type StoreBlock = 'newer' | 'unreadable' | null;
+export type StoreBlock = 'newer' | 'unreadable' | 'replaced' | null;
+
+/** Lässt immer nur ein Fenster gleichzeitig lesen und schreiben */
+async function exclusive(task: () => Promise<void>): Promise<void> {
+  const locks = typeof navigator !== 'undefined' ? navigator.locks : undefined;
+  if (locks) await locks.request('adressbuch-speichern', task);
+  else await task();
+}
 
 /* eslint-disable @typescript-eslint/no-explicit-any */
 
@@ -224,6 +233,17 @@ export class AutomergeStore {
   private changeListeners: Array<(doc: Automerge.Doc<AppState>) => void> = [];
   private blocked: StoreBlock = null;
   private isNew = true;
+  /** Laufender Schreibvorgang und der eine, der danach folgt */
+  private saving: Promise<void> | null = null;
+  private nextSave: Promise<void> | null = null;
+  private saveError = false;
+  /** Kennzeichen des Stands, den dieses Fenster zuletzt gelesen oder geschrieben hat */
+  private storedAt = '';
+  /** Vermerkte Änderungen, die noch nicht in der Datenbank stehen (siehe journal.ts) */
+  private noted: string[] = [];
+  /** true, solange eine eingespielte Sicherung den bisherigen Stand ersetzen soll */
+  private replacing = false;
+  private tabs: BroadcastChannel | null = null;
 
   constructor() {
     this.doc = this.createInitialDoc();
@@ -269,6 +289,8 @@ export class AutomergeStore {
         }
       }
       this.adopt(doc);
+      this.storedAt = stored.updatedAt;
+      if (!this.blocked) this.catchUp();
     } catch (error) {
       // Wichtig: Hier wird NICHT gespeichert, damit ein beschädigter oder
       // unbekannter Stand nicht durch ein leeres Adressbuch ersetzt wird.
@@ -281,6 +303,24 @@ export class AutomergeStore {
       await this.save();
     }
     this.notifyListeners();
+  }
+
+  /** Holt Änderungen nach, die vor dem letzten Schließen nicht mehr gespeichert wurden */
+  private catchUp(): void {
+    for (const { key, cardId, change } of openChanges()) {
+      if (cardId !== this.doc.myCard.id) {
+        forgetChanges([key]);
+        continue;
+      }
+      try {
+        const [next] = Automerge.applyChanges(this.doc, [change]);
+        this.doc = next;
+        this.noted.push(key);
+      } catch (error) {
+        console.warn('Eine vermerkte Änderung ließ sich nicht nachholen', error);
+        forgetChanges([key]);
+      }
+    }
   }
 
   /**
@@ -327,21 +367,117 @@ export class AutomergeStore {
   }
 
   /**
-   * Speichert den aktuellen Stand in IndexedDB
+   * Speichert den aktuellen Stand in IndexedDB. Es schreibt immer nur ein
+   * Vorgang; was währenddessen dazukommt, geht gesammelt mit dem nächsten.
+   * Ist das Versprechen erfüllt, steht der Stand von jetzt in der Datenbank
+   * oder `hasSaveError()` meldet, dass es nicht ging.
    */
-  async save(): Promise<void> {
-    if (this.blocked) return;
+  save(): Promise<void> {
+    if (this.blocked) return Promise.resolve();
+    if (!this.saving) {
+      this.saving = this.write().finally(() => {
+        this.saving = null;
+      });
+      return this.saving;
+    }
+    if (!this.nextSave) {
+      this.nextSave = this.saving.then(() => {
+        this.nextSave = null;
+        return this.save();
+      });
+    }
+    return this.nextSave;
+  }
+
+  private async write(): Promise<void> {
     try {
-      const stored: StoredDocument = {
-        id: this.docId,
-        snapshot: Automerge.save(this.doc),
-        changes: [],
-        updatedAt: new Date().toISOString(),
-      };
-      await db.documents.put(stored);
+      let foreign = false;
+      await exclusive(async () => {
+        // Ein zweites Fenster kann inzwischen gespeichert haben: erst zusammenführen
+        const stored = this.replacing ? undefined : await db.documents.get(this.docId);
+        if (stored && stored.updatedAt !== this.storedAt) foreign = this.absorb(stored);
+        if (this.blocked) return;
+        const covered = [...this.noted];
+        const updatedAt = `${new Date().toISOString()}#${Math.random().toString(36).slice(2, 8)}`;
+        await db.documents.put({ id: this.docId, snapshot: Automerge.save(this.doc), changes: [], updatedAt });
+        this.storedAt = updatedAt;
+        this.noted = this.noted.filter((key) => !covered.includes(key));
+        forgetChanges(covered);
+        this.tabs?.postMessage(this.replacing ? 'ersetzt' : 'gespeichert');
+        this.replacing = false;
+      });
+      this.setSaveError(false);
+      if (foreign || this.blocked) this.notifyListeners();
     } catch (error) {
       console.error('Fehler beim Speichern', error);
+      this.setSaveError(true);
     }
+  }
+
+  /**
+   * Übernimmt, was ein anderes Fenster gespeichert hat. Gibt zurück, ob
+   * dadurch etwas Neues dazukam.
+   */
+  private absorb(stored: StoredDocument): boolean {
+    const other = Automerge.load<AppState>(stored.snapshot);
+    const untouched = this.storedAt === '';
+    this.storedAt = stored.updatedAt;
+    if (isFromNewerApp(other)) {
+      this.blocked = 'newer';
+      return true;
+    }
+    if (other.myCard?.id !== this.doc.myCard.id) {
+      if (untouched) {
+        // Beide Fenster haben gleichzeitig zum ersten Mal gestartet
+        this.doc = other;
+        this.isNew = false;
+        return true;
+      }
+      // Dort wurde eine Sicherung eingespielt: Dieses Fenster darf sie nicht überschreiben
+      this.blocked = 'replaced';
+      return true;
+    }
+    const before = beforeMerge(this.doc);
+    const merged = Automerge.merge(this.doc, other);
+    this.doc = merged;
+    if (Automerge.getHeads(merged).join() === before.heads) return false;
+    this.doc = settleMerge(before, merged);
+    return true;
+  }
+
+  /** Hält mehrere geöffnete Fenster derselben App auf demselben Stand */
+  connectTabs(): () => void {
+    if (typeof BroadcastChannel === 'undefined') return () => undefined;
+    const channel = new BroadcastChannel('adressbuch-stand');
+    this.tabs = channel;
+    channel.onmessage = (event) => {
+      void (async () => {
+        if (this.blocked) return;
+        if (event.data === 'ersetzt') {
+          this.blocked = 'replaced';
+          this.notifyListeners();
+          return;
+        }
+        const stored = await db.documents.get(this.docId);
+        if (!stored || stored.updatedAt === this.storedAt || !this.absorb(stored)) return;
+        this.notifyListeners();
+      })().catch((error) => console.warn('Stand des anderen Fensters nicht lesbar', error));
+    };
+    return () => {
+      channel.close();
+      if (this.tabs === channel) this.tabs = null;
+    };
+  }
+
+  /** true, wenn sich der Stand zuletzt nicht speichern ließ (z. B. Speicher voll) */
+  hasSaveError(): boolean {
+    return this.saveError;
+  }
+
+  private setSaveError(failed: boolean): void {
+    if (this.saveError === failed) return;
+    this.saveError = failed;
+    this.notifyListeners();
   }
 
   getDoc(): AppState {
@@ -353,9 +489,16 @@ export class AutomergeStore {
    */
   async change(message: string, callback: (doc: AppState) => void): Promise<void> {
     if (this.blocked) return;
+    const before = this.doc;
     this.doc = Automerge.change(this.doc, message, callback);
-    await this.save();
+    if (this.doc !== before) {
+      const change = Automerge.getLastLocalChange(this.doc);
+      const key = change ? noteChange(this.doc.myCard.id, change) : null;
+      if (key) this.noted.push(key);
+    }
+    // Erst anzeigen, dann schreiben: Die Oberfläche wartet nicht auf die Datenbank
     this.notifyListeners();
+    await this.save();
   }
 
   /**
@@ -1604,6 +1747,10 @@ export class AutomergeStore {
       throw new Error('Die Sicherung stammt von einer neueren App-Version.');
     }
     this.adopt(doc);
+    // Was zum bisherigen Stand gehörte, gilt nicht mehr
+    this.replacing = true;
+    this.noted = [];
+    forgetChanges(openChanges().map((entry) => entry.key));
     if (!options.asOwnDevice && !this.blocked) {
       this.doc = Automerge.change(this.doc, 'Wiederhergestellt', (draft) => {
         draft.myCard.updatedAt = laterIso(draft.myCard.updatedAt);
@@ -1611,6 +1758,9 @@ export class AutomergeStore {
     }
     await this.save();
     this.notifyListeners();
+    if (this.saveError) {
+      throw new Error('Das Adressbuch konnte auf diesem Gerät nicht gespeichert werden. Ist der Speicher voll?');
+    }
   }
 
   // --- Abgleich zwischen den eigenen Geräten ---

@@ -11,6 +11,7 @@
 
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import { useAppContext } from '../context/AppContext';
+import { forgetBoxState } from '../box/reset';
 import { store } from '../store/automerge-store';
 import { Page, Section, Avatar } from '../ui/Page';
 import { ConfirmDialog } from '../ui/Dialog';
@@ -453,6 +454,7 @@ export const RecoverView: React.FC = () => {
         progress.pieces.map((piece) => piece.share)
       );
       await store.replaceWith(content.snapshot);
+      forgetBoxState();
       if (content.keyPair) localStorage.setItem(KEYPAIR_KEY, JSON.stringify(content.keyPair));
       await clearRecovery();
       forget();

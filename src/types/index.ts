@@ -469,6 +469,13 @@ export interface HelloMessage {
   schemaVersion: string;
   /** Einmalwert, den die Gegenseite zum Nachweis ihrer Identität signiert */
   nonce?: string;
+  /** Fassung des Identitätsnachweises (siehe p2p/auth.ts) */
+  auth?: number;
+}
+
+/** "Ich bin die Person, die ihr Adressbuch wiederherstellt: Gib mir deinen Teil" */
+export interface RecoverAskMessage {
+  type: 'RECOVER_ASK';
 }
 
 export interface AuthMessage {
@@ -593,6 +600,7 @@ export type P2PMessage =
   | IntroAckMessage
   | HelloMessage
   | AuthMessage
+  | RecoverAskMessage
   | PolicyMessage
   | StateHashMessage
   | PatchMessage

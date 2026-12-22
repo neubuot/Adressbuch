@@ -6,6 +6,7 @@ import SimplePeer from 'simple-peer';
 import type { Instance, SignalData } from 'simple-peer';
 import type { P2PMessage } from '../types';
 import { getIceServers } from '../config';
+import { fingerprintOfSdp, type LineBinding } from './auth';
 
 export type PeerConnectionEventType =
   | 'signal'
@@ -133,6 +134,14 @@ export class PeerConnection {
       this.peer = null;
     }
     this.connected = false;
+  }
+
+  /** Prüfwerte beider Enden dieser Leitung; null, wenn sie nicht eindeutig sind */
+  getLineBinding(): LineBinding | null {
+    const pc = (this.peer as unknown as { _pc?: RTCPeerConnection } | null)?._pc;
+    const local = fingerprintOfSdp(pc?.localDescription?.sdp);
+    const remote = fingerprintOfSdp(pc?.remoteDescription?.sdp);
+    return local && remote ? { local, remote } : null;
   }
 
   /**
