@@ -355,6 +355,22 @@ export interface CardFollow {
   gone?: boolean;
 }
 
+/**
+ * Eine Karte, die jemand auf meinen Link hin zurückgeschickt hat. Sie wartet,
+ * bis ich sie übernehme oder verwerfe: Den Link kann jeder haben.
+ */
+export interface ReceivedCard {
+  /** Zufällige Kennung, die der Absender vergibt; eine zweite Sendung ersetzt die erste */
+  id: string;
+  card: RemoteCard;
+  /** Wann sie angekommen ist (Millisekunden) */
+  at: number;
+  /** Bezeichnung des Links, über den sie kam */
+  label: string;
+  /** Der Absender hält seine Karte über diesen Link aktuell */
+  link?: { secret: string; tag: string };
+}
+
 /** Ein Mitglied einer gemeinsamen Liste, wie es zuletzt abgeholt wurde */
 export interface GroupMember {
   card: RemoteCard;
@@ -421,6 +437,10 @@ export interface Occasion {
 export const LINK_SOURCE_ID = 'link';
 export const LINK_SOURCE_NAME = 'Karten per Link';
 
+/** Karten, die mir jemand ohne App zurückgeschickt hat */
+export const REPLY_SOURCE_ID = 'reply';
+export const REPLY_SOURCE_NAME = 'Zurückgeschickte Karten';
+
 export function groupSourceId(groupId: string): string {
   return `group:${groupId}`;
 }
@@ -458,6 +478,8 @@ export interface AppState {
   groups?: Record<string, SharedGroup>;
   /** Anlässe, für die ich Postanschriften einsammle (ab App 0.9) */
   occasions?: Record<string, Occasion>;
+  /** Karten, die auf meinen Link hin zurückkamen und auf mich warten (ab App 0.10) */
+  received?: Record<string, ReceivedCard>;
 }
 
 // --- Nachrichten zwischen zwei Geräten ---

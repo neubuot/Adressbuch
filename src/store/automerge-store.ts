@@ -30,6 +30,7 @@ import {
   type ContactPrivate,
   type ImportSource,
   type MergedContact,
+  type ReceivedCard,
   type RemoteCard,
   type SourceRecord,
   type TrustSetup,
@@ -44,6 +45,8 @@ import { displayNameOfCard } from '../model/contact';
 
 /** Wie viele Einträge die Änderungsübersicht höchstens behält */
 const MAX_ACTIVITY_ENTRIES = 300;
+/** So viele zurückgeschickte Karten können auf eine Entscheidung warten */
+const MAX_RECEIVED = 100;
 
 /**
  * Warum der Store nicht beschreibbar ist:
@@ -616,7 +619,7 @@ export class AutomergeStore {
             peerPubKey: '',
             allowedFields: [],
             storeRemoteCard: true,
-                createdAt: now,
+            createdAt: now,
             remoteCard: { ...card },
             records: { [key]: record },
           };
@@ -1457,6 +1460,58 @@ export class AutomergeStore {
     await this.change(`Karte ${id} wird nicht mehr aktuell gehalten`, (doc) => {
       if (doc.follows) delete doc.follows[id];
     });
+  }
+
+  // --- Zurückgeschickte Karten ---
+
+  /**
+   * Merkt eine zurückgeschickte Karte vor. Gibt false zurück, wenn zu viele
+   * warten oder nicht gespeichert werden konnte; dann bleibt sie beim Dienst.
+   */
+  async addReceived(entry: ReceivedCard): Promise<boolean> {
+    const waiting = this.doc.received ?? {};
+    if (!waiting[entry.id] && Object.keys(waiting).length >= MAX_RECEIVED) return false;
+    await this.change('Karte erhalten', (doc) => {
+      if (!doc.received) doc.received = {};
+      doc.received[entry.id] = plain(entry);
+    });
+    return !this.saveError;
+  }
+
+  async dropReceived(id: string): Promise<void> {
+    if (!this.doc.received?.[id]) return;
+    await this.change('Erhaltene Karte erledigt', (doc) => {
+      if (doc.received) delete doc.received[id];
+    });
+  }
+
+  // --- Kontakte von Hand ---
+
+  /** Legt einen Kontakt von Hand an und gibt seine Kennung zurück */
+  async createContact(card: RemoteCard): Promise<string> {
+    const id = `local-${createUuid()}`;
+    const clean = Object.fromEntries(
+      Object.entries(sanitizeRemoteCard(card))
+        .map(([field, value]) => [field, (value ?? '').trim()])
+        .filter(([, value]) => value !== '')
+    ) as RemoteCard;
+    await this.change(`Kontakt ${id} angelegt`, (doc) => {
+      const now = new Date().toISOString();
+      doc.connections[id] = {
+        id,
+        kind: 'local',
+        peerPubKey: '',
+        allowedFields: [],
+        storeRemoteCard: true,
+        createdAt: now,
+        remoteCard: { ...clean },
+        // Gleiche Kennung wie bei editLocalCard: Eine spätere Änderung ersetzt diesen Datensatz
+        records: {
+          [recordKey(MANUAL_SOURCE_ID, id)]: { sourceId: MANUAL_SOURCE_ID, externalId: id, importedAt: now, card: { ...clean } },
+        },
+      };
+    });
+    return id;
   }
 
   // --- Gemeinsame Listen ---
