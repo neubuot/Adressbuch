@@ -67,8 +67,8 @@ Lasst beide die Seite geöffnet, bis **Verbunden** erscheint. Das dauert meist n
 Augenblick.
 
 > **Gut zu wissen:** Änderungen gehen direkt von Gerät zu Gerät, wenn ihr beide die App
-> geöffnet habt. Ist die andere Person gerade nicht da, steht beim Kontakt „Wartet auf
-> Verbindung". Die Änderung wartet dann verschlüsselt im **Postfach** und kommt an, sobald
+> geöffnet habt. Ist die andere Person gerade nicht da, steht beim Kontakt „Gerade
+> offline". Die Änderung wartet dann verschlüsselt im **Postfach** und kommt an, sobald
 > die andere Person die App öffnet (ab Version 0.6.0 auf beiden Seiten). Das Postfach lässt
 > sich unter **Mehr** ausschalten.
 
@@ -151,6 +151,10 @@ zeigt, und gibst ihn als Link oder QR-Code weiter (E-Mail-Signatur, Visitenkarte
   zurückziehen. Danach zeigt er nichts mehr.
 - Jeder, der den Link hat, kann ihn lesen und weitergeben. Nimm nur auf, was du auch auf eine
   Visitenkarte drucken würdest.
+
+**Karte zeigen** ist der schnelle Weg dazu: Code scannen lassen, die andere Person sieht die
+Karte im Browser und kann ihre eigene mit **Meine Karte zurückschicken** gleich zurückgeben,
+ohne App. Sie erscheint bei dir unter **Aktuelles** und wird mit **Übernehmen** ein Kontakt.
 
 ### Gemeinsame Listen
 
@@ -293,7 +297,7 @@ Unter **Mehr → Über diese App** stehen die Version, der Stand und das Datum, 
 | **Was sieht dieser Kontakt von mir?** | Bei jedem Kontakt eine Vorschau der eigenen Karte aus dessen Sicht |
 | **Änderungsübersicht** | „Anna hat die Mobilnummer geändert" – mit altem und neuem Wert, unter **Aktuelles** |
 | **Suche** | Über alle Kontakte und alle Felder (auch Notizen und Telefonnummern in jeder Schreibweise), mit Filter nach Tags |
-| **Direkte Aktionen** | Anrufen, mailen, Adresse in der Karten-App öffnen, ins Telefonbuch übernehmen (vCard) |
+| **Direkte Aktionen** | Anrufen, WhatsApp, SMS, mailen, Adresse in der Karten-App öffnen, ins Telefonbuch übernehmen (vCard) |
 | **Import** | vCard und CSV als nicht verbundene Einträge, später per Einladung umwandelbar |
 | **Geburtstage, lange nicht gesprochen** | Dezente Übersicht unter **Aktuelles** |
 | **Widerruf** | Freigabe jederzeit zurücknehmen, mit klarer Aussage, was das bewirkt |
@@ -303,6 +307,8 @@ Unter **Mehr → Über diese App** stehen die Version, der Stand und das Datum, 
 | **Export** | CSV, vCard oder JSON; Reihenfolge wählbar, Auswahl nach Tags |
 | **Sicherung** | Verschlüsselt, mit Wiederherstellung auf einem anderen Gerät |
 | **Karte als Link** | Kontaktdaten als Link oder QR-Code, lesbar ohne die App, immer aktuell, einzeln zurückziehbar |
+| **Karten tauschen** | Code zeigen, die andere Person schickt ihre Karte ohne App zurück und kann daraus ein eigenes Adressbuch machen |
+| **Gratulieren, Bescheid sagen** | Fertige Nachricht zum Geburtstag oder nach einer neuen Nummer, gesendet per WhatsApp, SMS oder E-Mail |
 | **Gemeinsame Listen** | Klasse, Verein, Hausgemeinschaft: Alle tragen sich selbst ein, niemand pflegt eine Tabelle |
 | **Postanschriften einsammeln** | Anlass anlegen, Kontakte über persönliche Links um ihre Anschrift bitten, Stand je Kontakt, CSV-Export |
 | **Adressetiketten** | Druckvorschau, A4-Vorlagen und eigenes Format in Millimetern, Startposition für angebrochene Bögen |
@@ -365,6 +371,8 @@ Werden beim Bauen fest in die App übernommen. Vorlage: [.env.example](.env.exam
 | `STATIC_DIR` (Dienst) | Ordner der gebauten App, Standard `../dist`; `off` schaltet die Auslieferung ab |
 | `BOX_DIR` (Dienst) | Ordner für die Fächer des Postfachs. Ohne Angabe liegen sie nur im Arbeitsspeicher und gehen beim Neustart verloren; `off` schaltet das Postfach ab |
 | `BOX_RATE` (Dienst) | Anfragen an das Postfach je Netzadresse und Minute (Standard 120) |
+| `BOX_SLOTS`, `BOX_MB` (Dienst) | Höchstzahl der Fächer und ihr Gesamtumfang in Megabyte. Ist die Grenze erreicht, nimmt der Dienst keine neuen Fächer an, vorhandene lassen sich weiter erneuern. |
+| `VITE_PUBLIC_URL` | Öffentliche Adresse der App für das Vorschaubild, das Messenger bei einem geteilten Link zeigen |
 | `VITE_BOX_URL` | Adresse des Postfachs, falls es nicht neben dem Vermittlungsdienst unter `/box` liegt |
 
 `GET /healthz` antwortet mit `ok` und eignet sich für die Überwachung.
@@ -472,9 +480,9 @@ tests/e2e/              End-to-End-Tests
 
 ### Gestaltung
 
-Leitlinie: so wenig Gestaltung wie möglich. Ruhige helle Flächen, schwarzer Text, genau eine
-Akzentfarbe (Orange) für die wichtigste Aktion einer Ansicht; keine Verläufe, Schatten oder
-Dekoration. Alle Werte stehen in `src/styles/tokens.css`. Komponenten verwenden Klassen aus
+Leitlinie: warmes Papier, darauf ruhige Flächen mit weichen Ecken. Orange gehört der wichtigsten
+Aktion einer Ansicht. Farbe bringen sonst nur die Menschen mit: Jeder Name hat seinen festen
+Farbton, auf dem Kürzel und auf der Visitenkarte. Alle Werte stehen in `src/styles/tokens.css`. Komponenten verwenden Klassen aus
 `app.css` statt eigener Stilangaben.
 
 In der Oberfläche kommen keine Fachbegriffe vor (kein „Peer", „Sync", „Policy" …). Ein Test
@@ -545,7 +553,10 @@ bestätigt sind, stehen in `AppState.notDuplicates`.
 ### Abgleich zwischen zwei Geräten
 
 1. `HELLO` – Schlüssel, Schemaversion, Einmalwert
-2. `AUTH` – Signatur über den Einmalwert der Gegenseite (Identitätsnachweis)
+2. `AUTH` – Signatur über beide Einmalwerte, beide Schlüssel und die Kennzeichen der
+   verschlüsselten Leitung (Identitätsnachweis). Eine weitergereichte Signatur passt dadurch nur
+   zu der Leitung, für die sie ausgestellt wurde. Seit 0.10.0: Mit älteren Fassungen läuft der
+   Abgleich nur über das Postfach, bis beide Seiten aktuell sind.
 3. `STATE_HASH` – „diesen Stand habe ich von dir"
 4. `PATCH` – nur bei Abweichung: die freigegebenen Felder
 5. `ACK` – Bestätigung
@@ -636,6 +647,11 @@ Wer gerade verbunden ist, steht nicht im Adressbuch. Das weiß nur das einzelne 
   oder Widerruf nimmt die Gastseite nichts mehr an, und die App übernimmt keine Antwort mehr.
   Einmalige Antworten liegen danach nur noch im Adressbuch des Fragenden beim Anlass. Die
   verschlüsselten Fächer verfallen beim Dienst nach 180 Tagen.
+- **Zurückgeschickte Karten:** Zu jedem Link gehören zwölf Fächer, in die Gäste ihre Karte legen.
+  Sie ist für den öffentlichen Schlüssel des Eigentümers verschlüsselt (Verfahren wie bei den
+  Postanschriften). Andere mit demselben Link können sie nicht lesen, wohl aber überschreiben
+  oder alle Fächer belegen. Eine Rückkarte ist nicht signiert. Sie wird deshalb nie von selbst
+  zu einem Kontakt, sondern wartet, bis du sie übernimmst.
 - **Nur Karten gehen über das Postfach.** Verbinden, Vorstellen und das Hinterlegen bei
   Vertrauten brauchen weiterhin beide Geräte gleichzeitig.
 - **Mehrere eigene Geräte:** Beim Koppeln gehen der private Geräteschlüssel und das ganze

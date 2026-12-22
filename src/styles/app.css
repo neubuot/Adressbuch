@@ -468,6 +468,12 @@ textarea {
   }
 }
 
+@media (max-width: 380px) {
+  .head-actions .btn-primary .icon {
+    display: none;
+  }
+}
+
 .actions-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(150px, 1fr));

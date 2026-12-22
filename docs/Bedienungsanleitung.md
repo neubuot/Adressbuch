@@ -1,6 +1,6 @@
 # Bedienungsanleitung P2P Adressbuch
 
-Stand: App-Version 0.9.1 (Dezember 2026)
+Stand: App-Version 0.10.0 (Dezember 2026)
 
 Das P2P Adressbuch ist ein Adressbuch, das sich selbst aktuell hält. Jeder pflegt nur seine
 eigene Kontaktkarte und legt für jeden Kontakt fest, was dieser davon sehen darf. Ändert
@@ -51,9 +51,15 @@ eigenen Geräten. Die Daten gehen direkt von Gerät zu Gerät.
 
 Das ist alles. Telefon, Adresse und die übrigen Angaben ergänzt du später unter **Meine Karte**.
 
-Beim ersten Start gibt es außerdem drei Wege für alle, die schon ein Adressbuch haben:
+Unter **Kontakte** zeigt dir **So legst du los** danach vier Schritte: Karte ausfüllen, die
+erste Karte tauschen, Kontakte aus dem Telefonbuch holen und die App auf den Startbildschirm
+legen. Was erledigt ist, bekommt einen Haken. Mit **Nicht mehr zeigen** blendest du die Liste
+aus, sobald du den ersten Kontakt hast.
 
-- **Ich habe schon ein Adressbuch und möchte eine Sicherung wiederherstellen** (siehe
+Hast du schon ein Adressbuch, tippe beim ersten Start auf **Ich habe schon ein Adressbuch**.
+Dort gibt es drei Wege:
+
+- **Ich möchte eine Sicherung wiederherstellen** (siehe
   [Abschnitt 16](#16-daten-sichern-und-wiederherstellen))
 - **Ich nutze die App schon auf einem anderen Gerät und möchte dieses Gerät koppeln** (siehe
   [Abschnitt 15](#15-mehrere-eigene-geräte))
@@ -83,9 +89,9 @@ Die App hat vier Bereiche. Auf dem Handy stehen sie unten, am Computer links.
 
 | Bereich | Was du dort findest |
 | --- | --- |
-| **Kontakte** | Alle Kontakte mit Suche, Tags und Mehrfachauswahl, dazu **Kontakt verbinden** |
-| **Aktuelles** | Was sich bei deinen Kontakten geändert hat, Geburtstage, lange nicht gesprochen, Vorstellungen |
-| **Meine Karte** | Deine eigenen Angaben, die du anderen freigeben kannst |
+| **Kontakte** | Alle Kontakte mit Suche, Tags und Mehrfachauswahl, dazu **Karte zeigen**, **Kontakt verbinden** und **+** zum Anlegen |
+| **Aktuelles** | Neue Karten, was sich bei deinen Kontakten geändert hat, Geburtstage, lange nicht gesprochen, Vorstellungen |
+| **Meine Karte** | Deine Karte zum Zeigen und deine eigenen Angaben, die du anderen freigeben kannst |
 | **Mehr** | Sicherung, Geräte, Links, Listen, Anschriften, Import und Export, Einstellungen |
 
 Oben rechts steht in jeder Ansicht der orange Knopf **Freunde einladen**
@@ -109,12 +115,20 @@ Fülle nur aus, was du auch weitergeben möchtest. Was du speicherst, erhalten d
 automatisch, aber nur die Felder, die du ihnen freigegeben hast. Die App meldet dann
 „Gespeichert. Deine Kontakte erhalten die Änderung automatisch.“
 
+### Neue Nummer? Bescheid sagen
+
+Hast du eine neue Nummer, E-Mail oder Anschrift gespeichert, bietet die App **Bescheid sagen**
+an. Sie schreibt einen fertigen Text mit Anrede und dem Link zu deiner Karte und listet alle
+auf, die nicht mit dir verbunden sind. Ein Tipp auf **WhatsApp**, **SMS** oder **E-Mail** öffnet
+die Nachricht dort. Abgeschickt wird sie erst, wenn du sie selbst sendest.
+
 ---
 
 ## 4. Einen Kontakt verbinden
 
 Eine Verbindung ist der Kern des Adressbuchs. Danach hält jeder von euch seine Angaben beim
-anderen selbst aktuell. Beide brauchen die App und Internet. Am einfachsten sitzt ihr
+anderen selbst aktuell. Beide brauchen die App und Internet. (Hat die andere Person die App
+nicht, nimm **Karte zeigen**, siehe [Abschnitt 10](#10-meine-karte-als-link).) Am einfachsten sitzt ihr
 nebeneinander, es geht aber auch aus der Ferne.
 
 ### Du lädst ein
@@ -190,14 +204,21 @@ deine Notizen. Mit den Tags darunter filterst du die Liste, zum Beispiel nach �
 
 Ein Tipp auf den Namen öffnet den Kontakt. Dort findest du:
 
-- **Angaben:** was die Person dir freigegeben hat, mit direkten Aktionen wie **Anrufen**,
-  E-Mail schreiben oder Adresse in der Karten-App öffnen.
-- **Ins Telefonbuch übernehmen:** speichert den Kontakt als vCard im Telefonbuch des Geräts.
+- **Schnelle Aktionen:** **Anrufen**, **WhatsApp**, **SMS**, **E-Mail**, **Karte** (öffnet die
+  Adresse in der Karten-App). Es erscheint nur, was mit den Angaben möglich ist.
+- **Angaben:** was die Person dir freigegeben hat.
+- **Ins Telefonbuch:** speichert den Kontakt als vCard im Telefonbuch des Geräts.
 - **Was … von mir sieht:** deine Freigabe für diese Person ([Abschnitt 5](#5-freigaben-wer-sieht-was-von-mir)).
 - **Meine Notizen · nur für mich:** Notizen, „Zuletzt gesprochen am“, „Kennengelernt über“
   und ähnliches. Diese Angaben gehen nie an deine Kontakte.
 - **Tags:** Kontakte ordnen, zum Beispiel „Familie“, „Verein“, „Kunden“.
 - **Verlauf:** wann ihr euch verbunden und zuletzt abgeglichen habt.
+
+### Einen Kontakt von Hand anlegen
+
+Unter **Kontakte** auf **+** tippen, Name und Nummer eintragen, **Anlegen**. Gibt es schon einen
+ähnlichen Eintrag, weist die App darauf hin. Solche Einträge pflegst du selbst, bis du die
+Person einlädst.
 
 ### Mehrere Kontakte auf einmal
 
@@ -217,9 +238,11 @@ werden aus deinem Adressbuch gelöscht.
 
 Unter **Aktuelles** siehst du auf einen Blick:
 
+- **Neue Karten:** wer dir seine Karte zurückgeschickt hat ([Abschnitt 10](#10-meine-karte-als-link)).
 - **Änderungen:** zum Beispiel „Anna hat die Mobilnummer geändert“, mit altem und neuem Wert.
   Die Liste lässt sich leeren. Die Angaben deiner Kontakte bleiben dabei unverändert.
-- **Geburtstage in den nächsten 30 Tagen**
+- **Geburtstage in den nächsten 30 Tagen:** Am Tag selbst steht **Gratulieren** daneben. Die App
+  schlägt einen Text vor, den du ändern und per WhatsApp, SMS oder E-Mail senden kannst.
 - **Lange nicht gesprochen:** Kontakte, bei denen „Zuletzt gesprochen am“ weit zurückliegt.
 - **Vorstellungen:** wenn dich jemand einem anderen Kontakt vorstellen möchte
   ([Abschnitt 9](#9-kontakte-einander-vorstellen)).
@@ -232,6 +255,8 @@ Je mehr deiner Kontakte mitmachen, desto seltener stimmt eine Nummer oder Adress
 Tippe dazu oben rechts auf den orangen Knopf **Freunde einladen**. Die App fragt, wie du
 einladen möchtest:
 
+- **Meine Karte zeigen oder schicken:** der schnellste Weg. Die andere Person braucht keine App
+  und kann dir ihre Karte gleich zurückschicken ([Abschnitt 10](#10-meine-karte-als-link)).
 - **Nur die App empfehlen:** Du schickst einen Link zur App, als Nachricht, kopiert oder als
   QR-Code. Es gehen keine Angaben von dir mit, und ihr seid danach nicht verbunden. Wer den
   Link öffnet, legt sein eigenes Adressbuch an.
@@ -258,7 +283,29 @@ Stimmen beide zu, werden sie direkt miteinander verbunden, ohne Code und ohne si
 
 ## 10. Meine Karte als Link
 
-Für alle, die die App nicht nutzen: **Mehr → Meine Karte als Link**. Du wählst, was der Link
+### Karte zeigen und Karten tauschen
+
+1. Tippe unter **Kontakte** oder **Meine Karte** auf **Karte zeigen**.
+2. Lass den QR-Code mit der Handykamera scannen. Ist die Person nicht da, tippe auf
+   **Karte verschicken**.
+3. Die andere Person sieht deine Karte im Browser, ohne App und ohne Anmeldung. Mit
+   **Meine Karte zurückschicken** trägt sie Namen und Nummer ein und sendet sie dir.
+4. Ihre Karte erscheint bei dir auf derselben Seite und unter **Aktuelles**. Mit **Übernehmen**
+   wird daraus ein Kontakt. Steht die Person schon in deinem Adressbuch, bietet die App an, die
+   Karte dort zu ergänzen.
+
+Unter **Was andere sehen** legst du fest, welche Angaben der Code zeigt. Voreingestellt sind nur
+Name und Mobilnummer. Die zurückgeschickte Karte ist für dich verschlüsselt. Auch wer denselben
+Code gescannt hat, kann sie nicht lesen.
+
+Macht die andere Person danach mit **Mein Adressbuch anlegen** weiter, stehst du dort schon drin,
+und ihre Karte hält sich bei dir von selbst aktuell. Beim Dienst ist je Code
+Platz für zwölf Karten. Sobald deine App offen ist, holt sie die Karten ab und es ist wieder
+Platz.
+
+### Eigene Links für bestimmte Zwecke
+
+Unter **Mehr → Meine Karte als Link** legst du weitere Links an. Du wählst, was der Link
 zeigt, und gibst ihn als Link oder QR-Code weiter, etwa in der E-Mail-Signatur, auf der
 Visitenkarte oder auf einem Aushang.
 
@@ -457,13 +504,18 @@ Unter **Mehr** findest du außerdem:
 
 ### Eine Änderung kommt nicht an
 
-Beim Kontakt steht „Wartet auf Verbindung“? Die Änderung kommt an, sobald die andere Person
+Beim Kontakt steht „Gerade offline“ oder „Wartet auf Verbindung“? Die Änderung kommt an, sobald die andere Person
 die App öffnet. Ist das **Postfach** ausgeschaltet, müsst ihr beide gleichzeitig online sein.
 
 ### Die App zeigt noch die alte Fassung
 
-Nach einer Aktualisierung des Adressbuchs die Seite zweimal neu laden oder die App schließen
-und wieder öffnen.
+Gibt es eine neue Fassung, zeigt die App oben **Eine neue Version ist da.** Tippe auf **Neu
+laden**. Erscheint der Hinweis nicht, schließe die App und öffne sie wieder.
+
+### Die App meldet, dass sie nicht speichern konnte
+
+Meist ist der Speicher des Geräts voll. Schaffe Platz und lege unter **Mehr → Daten sichern und
+wiederherstellen** eine Sicherung an, bevor du die App schließt.
 
 ### Welche Version habe ich?
 
@@ -499,5 +551,5 @@ du dein Adressbuch zurück. Ohne eins davon ist es verloren.
 Nein. Was du mit den Angaben machst, bleibt auf deinem Gerät.
 
 **Kann ich jemanden aufnehmen, der die App nicht nutzt?**
-Ja. Übernimm ihn aus Telefonbuch oder Tabelle, bitte ihn per Link um seine Anschrift oder
-schick ihm deine Karte als Link. Wenn er später mitmacht, wird aus dem Eintrag eine Verbindung.
+Ja. Am schnellsten mit **Karte zeigen**: Die Person schickt dir ihre Karte zurück, ohne die App
+zu haben. Du kannst den Kontakt auch von Hand anlegen oder aus Telefonbuch und Tabelle übernehmen. Macht die Person später mit, wird aus dem Eintrag eine Verbindung.
