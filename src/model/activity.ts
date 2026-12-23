@@ -2,11 +2,11 @@
  * Änderungsübersicht in Alltagssprache
  */
 
-import type { ActivityEntry, AddressCardField } from '../types';
+import type { ActivityEntry, SharedField } from '../types';
 import { getFieldLabel } from './fields';
 
 /** "… hat <die Mobilnummer> geändert" */
-const FIELD_PHRASES: Record<AddressCardField, string> = {
+const FIELD_PHRASES: Record<SharedField, string> = {
   salutation: 'die Anrede',
   titlePrefix: 'den Titel',
   firstName: 'den Vornamen',
@@ -36,6 +36,7 @@ const FIELD_PHRASES: Record<AddressCardField, string> = {
   birthplace: 'den Geburtsort',
   language: 'die Sprache',
   timezone: 'die Zeitzone',
+  photo: 'das Bild',
 };
 
 export type ChangeKind = 'added' | 'changed' | 'removed';
@@ -46,7 +47,7 @@ export interface ChangeText {
 }
 
 export function describeChange(entry: ActivityEntry, name: string): ChangeText {
-  const phrase = FIELD_PHRASES[entry.field as AddressCardField] ?? `„${getFieldLabel(entry.field)}“`;
+  const phrase = FIELD_PHRASES[entry.field as SharedField] ?? `„${getFieldLabel(entry.field)}“`;
   if (!entry.oldValue && entry.newValue) {
     return { kind: 'added', sentence: `${name} hat ${phrase} ergänzt` };
   }

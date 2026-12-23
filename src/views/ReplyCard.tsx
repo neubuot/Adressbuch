@@ -72,7 +72,7 @@ export const ReplyCard: React.FC<ReplyCardProps> = ({ secret, ownerPublicKey, ow
       setError('Bitte trag deinen Namen ein.');
       return;
     }
-    if (!Object.keys(card).some((key) => key !== 'firstName' && key !== 'lastName')) {
+    if (!Object.keys(card).some((key) => key !== 'firstName' && key !== 'lastName' && key !== 'photo')) {
       setError(
         guest
           ? 'Bitte trag eine Nummer oder E-Mail-Adresse ein, damit man dich erreicht.'

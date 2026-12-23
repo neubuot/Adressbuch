@@ -7,6 +7,7 @@ import { db, type StoredDocument } from './db';
 import { forgetChanges, noteChange, openChanges } from './journal';
 import {
   ADDRESS_CARD_FIELDS,
+  SHARED_FIELDS,
   CONTACT_PRIVATE_FIELDS,
   LEGACY_SOURCE_ID,
   LINK_SOURCE_ID,
@@ -40,6 +41,7 @@ import type { IncomingContact } from '../model/dedupe';
 import { createUuid, isFromNewerApp, migrateState, needsMigration } from './migrate';
 import { isExpired, keepFields, sanitizeRemoteCard, sanitizeStamp, shareStamp, type ShareLimit } from '../utils/policy';
 import { isCardField } from '../model/fields';
+import { PHOTO_FIELD, isPhoto } from '../model/photo';
 import { createVaultKey, MAX_TRUSTED, MIN_TRUSTED } from '../trust/vault';
 import { displayNameOfCard } from '../model/contact';
 
@@ -92,6 +94,11 @@ export interface ImportResult {
   updated: number;
   merged: number;
   ids: string[];
+}
+
+/** Im Verlauf steht nur, dass es ein Bild gab, nicht das Bild selbst */
+function historyValue(field: string, value: string): string {
+  return field === PHOTO_FIELD && value ? 'Bild' : value;
 }
 
 function sortKeys<T extends object>(value: T): T {
@@ -529,6 +536,41 @@ export class AutomergeStore {
       // Nie rückwärts, auch wenn die Uhr dieses Geräts nachgeht
       if (changed) doc.myCard.updatedAt = laterIso(doc.myCard.updatedAt);
     });
+  }
+
+  /** Setzt das eigene Bild; ein leerer Text entfernt es */
+  async setMyPhoto(photo: string): Promise<void> {
+    if (photo !== '' && !isPhoto(photo)) return;
+    if ((this.doc.myCard.photo ?? '') === photo) return;
+    await this.change('Eigenes Bild geändert', (doc) => {
+      if (photo) doc.myCard.photo = photo;
+      else delete doc.myCard.photo;
+      doc.myCard.updatedAt = laterIso(doc.myCard.updatedAt);
+    });
+  }
+
+  /**
+   * Gibt das eigene Bild für alle verbundenen Kontakte frei, die schon Angaben
+   * sehen. Gibt zurück, für wie viele das neu ist.
+   */
+  async sharePhotoWithAll(): Promise<number> {
+    const ids = Object.values(this.doc.connections)
+      .filter(
+        (connection) =>
+          connection.kind !== 'local' &&
+          connection.allowedFields.length > 0 &&
+          !connection.allowedFields.includes(PHOTO_FIELD)
+      )
+      .map((connection) => connection.id);
+    if (ids.length === 0) return 0;
+    await this.change('Eigenes Bild freigegeben', (doc) => {
+      for (const id of ids) {
+        const connection = doc.connections[id];
+        connection.allowedFields.push(PHOTO_FIELD);
+        connection.shareAt = laterIso(connection.shareAt);
+      }
+    });
+    return ids.length;
   }
 
   /**
@@ -992,11 +1034,18 @@ export class AutomergeStore {
 
     const entries: ActivityEntry[] = [];
     if (!isFirst) {
-      for (const field of ADDRESS_CARD_FIELDS) {
+      for (const field of SHARED_FIELDS) {
         const oldValue = previous[field] ?? '';
         const newValue = card[field] ?? '';
         if (oldValue !== newValue) {
-          entries.push({ id: createUuid(), connectionId: id, at: now, field, oldValue, newValue });
+          entries.push({
+            id: createUuid(),
+            connectionId: id,
+            at: now,
+            field,
+            oldValue: historyValue(field, oldValue),
+            newValue: historyValue(field, newValue),
+          });
         }
       }
     }
@@ -1078,8 +1127,8 @@ export class AutomergeStore {
         if (isExpired(connection.remoteUntil, now)) {
           const previous: RemoteCard = connection.remoteCard ? plain(connection.remoteCard) : {};
           const kept = keepFields(previous, [...(connection.remoteKeep ?? [])]);
-          for (const field of ADDRESS_CARD_FIELDS) {
-            const oldValue = previous[field] ?? '';
+          for (const field of SHARED_FIELDS) {
+            const oldValue = historyValue(field, previous[field] ?? '');
             if (oldValue && !kept[field]) {
               if (!doc.activity) doc.activity = [];
               doc.activity.push({ id: createUuid(), connectionId: id, at, field, oldValue, newValue: '' });

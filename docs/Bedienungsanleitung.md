@@ -1,6 +1,6 @@
 # Bedienungsanleitung P2P Adressbuch
 
-Stand: App-Version 0.10.4 (Dezember 2026)
+Stand: App-Version 0.11.0 (Dezember 2026)
 
 Das P2P Adressbuch ist ein Adressbuch, das sich selbst aktuell hält. Jeder pflegt nur seine
 eigene Kontaktkarte und legt für jeden Kontakt fest, was dieser davon sehen darf. Ändert
@@ -115,6 +115,21 @@ Fülle nur aus, was du auch weitergeben möchtest. Was du speicherst, erhalten d
 automatisch, aber nur die Felder, die du ihnen freigegeben hast. Die App meldet dann
 „Gespeichert. Deine Kontakte erhalten die Änderung automatisch.“
 
+### Dein Bild
+
+Unter **Meine Karte** tippst du auf **Bild auswählen** und nimmst ein Foto aus deiner Galerie.
+Zieh es, bis dein Gesicht im Kreis sitzt, und tippe auf **Bild übernehmen**. Auf dem Handy
+vergrößerst du mit zwei Fingern oder mit dem Regler.
+
+Dein Bild sieht zunächst niemand. Mit **Allen Kontakten zeigen** gibst du es für alle
+verbundenen Kontakte frei, die schon Angaben von dir sehen. Einzeln geht es bei jedem Kontakt
+unter **Freigabe ändern** mit **Mein Bild zeigen**. Für Links und gemeinsame Listen schaltest
+du es dort eigens ein.
+
+Die App verkleinert das Bild auf deinem Gerät. Das Original und Zusatzangaben wie der
+Aufnahmeort werden nicht weitergegeben. Mit **Entfernen** verschwindet es auch bei deinen
+Kontakten, sobald ihre App den neuen Stand holt.
+
 ### Neue Nummer? Bescheid sagen
 
 Hast du eine neue Nummer, E-Mail oder Anschrift gespeichert, bietet die App **Bescheid sagen**
@@ -171,6 +186,9 @@ Für jeden Kontakt legst du einzeln fest, welche Felder deiner Karte er sieht.
 | **Beruflich** | Name mit Titel, Organisation, geschäftliche E-Mail und Telefon |
 | **Alles** | Alle Angaben deiner Karte |
 | Eigene Auswahl | Genau die Felder, die du ankreuzt |
+
+Hast du ein Bild auf deiner Karte, steht darunter **Mein Bild zeigen**. Es gehört zu keiner
+Vorlage, auch nicht zu **Alles**. Du schaltest es immer selbst ein.
 
 ### Freigabe ansehen, ändern oder widerrufen
 

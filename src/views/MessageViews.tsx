@@ -164,7 +164,7 @@ export const TellView: React.FC = () => {
             const message = `Hallo${first ? ` ${first}` : ''}, ${text.trim()} ${url}`;
             return (
               <li className="row row-top" key={connection.id} data-testid="tell">
-                <Avatar name={name} />
+                <Avatar name={name} photo={connection.remoteCard?.photo} />
                 <span className="row-main">
                   <span className="row-title">
                     {name}

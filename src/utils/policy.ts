@@ -3,7 +3,8 @@
  */
 
 import type { AddressCard, Connection, RemoteCard } from '../types';
-import { ADDRESS_CARD_FIELDS } from '../types';
+import { ADDRESS_CARD_FIELDS, SHARED_FIELDS } from '../types';
+import { PHOTO_FIELD, isPhoto } from '../model/photo';
 import { isCardField, SHARE_PRESETS } from '../model/fields';
 
 export { getFieldLabel } from '../model/fields';
@@ -16,7 +17,7 @@ export function projectFields(card: AddressCard, allowedFields: string[]): Remot
   const result: RemoteCard = {};
   const allowed = new Set(allowedFields);
 
-  for (const field of ADDRESS_CARD_FIELDS) {
+  for (const field of SHARED_FIELDS) {
     if (!allowed.has(field)) continue;
     const value = card[field];
     if (typeof value === 'string' && value !== '') {
@@ -118,7 +119,7 @@ export function shareState(fields: RemoteCard, limit: ShareLimit | null): unknow
 export function keepFields(card: RemoteCard, keep: string[]): RemoteCard {
   const result: RemoteCard = {};
   const allowed = new Set(keep);
-  for (const field of ADDRESS_CARD_FIELDS) {
+  for (const field of SHARED_FIELDS) {
     if (allowed.has(field) && card[field]) result[field] = card[field];
   }
   return result;
@@ -133,6 +134,7 @@ export function validatePolicy(allowedFields: string[]): boolean {
 
 /**
  * Bereinigt eine empfangene Karte: nur bekannte Felder, nur Text, begrenzte Länge.
+ * Ein Bild muss ein kleines JPEG sein, sonst fällt es weg.
  */
 export function sanitizeRemoteCard(fields: unknown): RemoteCard {
   const result: RemoteCard = {};
@@ -144,6 +146,8 @@ export function sanitizeRemoteCard(fields: unknown): RemoteCard {
       result[field] = value.slice(0, 500);
     }
   }
+  const photo = (fields as Record<string, unknown>)[PHOTO_FIELD];
+  if (isPhoto(photo)) result[PHOTO_FIELD] = photo;
   return result;
 }
 

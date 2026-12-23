@@ -23,9 +23,13 @@ export const BusinessCard: React.FC<{ card: RemoteCard; fallbackName?: string; c
   return (
     <div className={`bcard tone-${toneOf(name)}`}>
       <div className="bcard-head">
-        <span className="bcard-mark" aria-hidden="true">
-          {initialsOf(name)}
-        </span>
+        {card.photo ? (
+          <img className="bcard-mark" src={card.photo} alt="" />
+        ) : (
+          <span className="bcard-mark" aria-hidden="true">
+            {initialsOf(name)}
+          </span>
+        )}
         <span className="bcard-names">
           <span className="bcard-name">{name}</span>
           {work && <span className="bcard-work">{work}</span>}

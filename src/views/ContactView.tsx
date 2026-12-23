@@ -209,7 +209,7 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
   return (
     <Page title={name} back={{ href: href(), label: 'Kontakte' }}>
       <div className="contact-head">
-        <Avatar name={name} large />
+        <Avatar name={name} photo={card?.photo} large />
         <div className="row-main">
           <p className={`state state-${state.kind}`}>{state.label}</p>
           <p className="small muted">{state.detail}</p>

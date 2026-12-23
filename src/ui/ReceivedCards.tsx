@@ -47,7 +47,7 @@ const ReceivedItem: React.FC<{ entry: ReceivedCard }> = ({ entry }) => {
 
   return (
     <li className="row row-top" data-testid="received">
-      <Avatar name={name} />
+      <Avatar name={name} photo={entry.card.photo} />
       <span className="row-main">
         <span className="row-title">{name}</span>
         {details && <span className="row-sub">{details}</span>}

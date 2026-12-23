@@ -3,7 +3,8 @@
  * Spaltenname für Exporte (entspricht dem fachlichen Feldschema).
  */
 
-import type { AddressCardField, ContactPrivateField } from '../types';
+import type { AddressCardField, ContactPrivateField, SharedField } from '../types';
+import { PHOTO_FIELD } from './photo';
 
 export type FieldGroupId = 'identity' | 'organization' | 'communication' | 'address' | 'other';
 
@@ -84,12 +85,14 @@ export function getCardField(key: string): FieldDef<AddressCardField> | undefine
   return CARD_FIELD_MAP.get(key);
 }
 
-export function isCardField(key: string): key is AddressCardField {
-  return CARD_FIELD_MAP.has(key);
+/** true für alles, was sich freigeben lässt, auch für das Bild */
+export function isCardField(key: string): key is SharedField {
+  return key === PHOTO_FIELD || CARD_FIELD_MAP.has(key);
 }
 
 export function getFieldLabel(key: string): string {
   if (key.startsWith('custom.')) return key.substring(7);
+  if (key === PHOTO_FIELD) return 'Bild';
   return CARD_FIELD_MAP.get(key)?.label ?? PRIVATE_FIELD_MAP.get(key)?.label ?? key;
 }
 
@@ -151,7 +154,10 @@ export function matchPreset(fields: string[]): SharePreset | undefined {
  * Beschreibt eine Freigabe in einem kurzen Satz.
  */
 export function describeShare(fields: string[]): string {
-  const valid = fields.filter(isCardField);
+  const valid = fields.filter((field) => CARD_FIELD_MAP.has(field));
+  if (fields.includes(PHOTO_FIELD)) {
+    return valid.length === 0 ? 'Nur dein Bild' : `${describeShare(valid)} mit Bild`;
+  }
   if (valid.length === 0) return 'Nichts freigegeben';
   const preset = matchPreset(valid);
   if (preset) return preset.label;

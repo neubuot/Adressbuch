@@ -5,6 +5,7 @@
 
 import { useState } from 'react';
 import { CARD_FIELDS, FIELD_GROUPS, SHARE_PRESETS, matchPreset } from '../model/fields';
+import { PHOTO_FIELD } from '../model/photo';
 import { ADDRESS_CARD_FIELDS, type AddressCard } from '../types';
 
 interface SharePickerProps {
@@ -16,7 +17,8 @@ interface SharePickerProps {
 
 type Choice = string; // Vorlagen-ID, 'all' oder 'custom'
 
-function choiceOf(fields: string[]): Choice {
+function choiceOf(value: string[]): Choice {
+  const fields = value.filter((field) => field !== PHOTO_FIELD);
   const preset = matchPreset(fields);
   if (preset) return preset.id;
   if (fields.length === ADDRESS_CARD_FIELDS.length) return 'all';
@@ -30,12 +32,16 @@ export const SharePicker: React.FC<SharePickerProps> = ({ value, onChange, myCar
     () => new Set(CARD_FIELDS.filter((field) => value.includes(field.key)).map((field) => field.group))
   );
 
+  // Das Bild wird unabhängig von der Vorlage freigegeben
+  const withPhoto = value.includes(PHOTO_FIELD);
+  const photoPart = withPhoto ? [PHOTO_FIELD] : [];
+
   const select = (next: Choice) => {
     setChoice(next);
-    if (next === 'all') onChange([...ADDRESS_CARD_FIELDS]);
+    if (next === 'all') onChange([...ADDRESS_CARD_FIELDS, ...photoPart]);
     else if (next !== 'custom') {
       const preset = SHARE_PRESETS.find((p) => p.id === next);
-      if (preset) onChange([...preset.fields]);
+      if (preset) onChange([...preset.fields, ...photoPart]);
     }
   };
 
@@ -77,6 +83,28 @@ export const SharePicker: React.FC<SharePickerProps> = ({ value, onChange, myCar
           ))}
         </div>
       </fieldset>
+
+      {(myCard.photo || withPhoto) && (
+        <div className="options share-photo">
+          <label className="option">
+            <input
+              type="checkbox"
+              checked={withPhoto}
+              onChange={() => toggle(PHOTO_FIELD)}
+              aria-labelledby={`${name}-photo-title`}
+              aria-describedby={`${name}-photo-desc`}
+            />
+            <span className="option-text">
+              <span className="option-title" id={`${name}-photo-title`}>
+                Mein Bild zeigen
+              </span>
+              <span className="option-desc" id={`${name}-photo-desc`}>
+                {myCard.photo ? 'Zusätzlich zur Auswahl oben' : 'Im Moment hast du kein Bild'}
+              </span>
+            </span>
+          </label>
+        </div>
+      )}
 
       {choice === 'custom' && (
         <div className="section">

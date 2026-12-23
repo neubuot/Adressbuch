@@ -95,7 +95,7 @@ export function exportJson(connections: Connection[], tags: Record<string, Tag>,
         connection.kind === 'local'
           ? []
           : connection.allowedFields.map(
-              (key) => CARD_FIELDS.find((field) => field.key === key)?.exportName ?? key
+              (key) => CARD_FIELDS.find((field) => field.key === key)?.exportName ?? (key === 'photo' ? 'bild' : key)
             ),
       tags: tagNames(connection, tags),
       karte: card,

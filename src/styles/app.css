@@ -844,10 +844,65 @@ button.row {
   font-weight: 700;
 }
 
+img.avatar,
+img.bcard-mark {
+  object-fit: cover;
+}
+
 .avatar-l {
   width: 72px;
   height: 72px;
   font-size: 1.5rem;
+}
+
+/* Das eigene Bild */
+
+.photo-edit {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--s-4);
+}
+
+.photo-text {
+  flex: 1;
+  min-width: 0;
+}
+
+.share-photo {
+  margin-top: var(--s-3);
+}
+
+.share-preview {
+  margin-bottom: var(--s-3);
+}
+
+.crop {
+  position: relative;
+  width: min(100%, 300px);
+  aspect-ratio: 1;
+  margin: var(--s-4) auto;
+  overflow: hidden;
+  border-radius: 50%;
+  background: var(--c-fill);
+  cursor: grab;
+  touch-action: none;
+  user-select: none;
+}
+
+.crop:active {
+  cursor: grabbing;
+}
+
+.crop img {
+  position: absolute;
+  max-width: none;
+  pointer-events: none;
+}
+
+.crop-zoom {
+  width: 100%;
+  height: var(--control);
+  accent-color: var(--c-accent);
 }
 
 /* Farbton einer Person: nur diese Klassen setzen --tone */

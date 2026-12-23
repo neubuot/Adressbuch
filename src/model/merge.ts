@@ -9,11 +9,11 @@
  */
 
 import {
-  ADDRESS_CARD_FIELDS,
+  SHARED_FIELDS,
   MANUAL_SOURCE_ID,
-  type AddressCardField,
   type ImportSource,
   type RemoteCard,
+  type SharedField,
   type SourceRecord,
 } from '../types';
 
@@ -41,15 +41,15 @@ export function orderedRecords(records: Records, sources: Sources): SourceRecord
 export interface MergedCard {
   card: RemoteCard;
   /** Je Feld die Quelle, aus der der angezeigte Wert stammt */
-  origins: Partial<Record<AddressCardField, string>>;
+  origins: Partial<Record<SharedField, string>>;
 }
 
 export function mergeRecordsDetailed(records: Records, sources: Sources): MergedCard {
   const ordered = orderedRecords(records, sources);
   const card: RemoteCard = {};
-  const origins: Partial<Record<AddressCardField, string>> = {};
+  const origins: Partial<Record<SharedField, string>> = {};
 
-  for (const field of ADDRESS_CARD_FIELDS) {
+  for (const field of SHARED_FIELDS) {
     for (const record of ordered) {
       const value = record.card?.[field];
       if (record.sourceId === MANUAL_SOURCE_ID) {
@@ -93,8 +93,9 @@ export function manualOverrides(
   const base = mergeRecords(imported, sources);
 
   const overrides: RemoteCard = {};
-  for (const field of ADDRESS_CARD_FIELDS) {
-    const value = (edited[field] ?? '').trim().slice(0, 500);
+  for (const field of SHARED_FIELDS) {
+    const text = (edited[field] ?? '').trim();
+    const value = field === 'photo' ? text : text.slice(0, 500);
     if (value !== (base[field] ?? '')) overrides[field] = value;
   }
   return Object.keys(overrides).length > 0 ? overrides : null;
