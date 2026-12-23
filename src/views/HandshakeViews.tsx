@@ -3,7 +3,7 @@
  * bestätigen denselben Text, danach steht der Nachweis in der Doichain.
  */
 
-import { useEffect, useRef, useState } from 'react';
+import { useEffect, useRef, useState, useSyncExternalStore } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { Page, Section } from '../ui/Page';
 import { ConfirmDialog } from '../ui/Dialog';
@@ -31,7 +31,7 @@ import {
   withdraw,
 } from '../handshake/book';
 import { MAX_TEXT, cleanText } from '../handshake/format';
-import { getHandshakeSync } from '../handshake/sync';
+import { getHandshakeSync, getProofService, onProofService } from '../handshake/sync';
 import { chainPage } from '../handshake/chain';
 import { renderPicture } from '../handshake/picture';
 
@@ -187,18 +187,11 @@ export const HandshakeView: React.FC<{ handshakeId: string }> = ({ handshakeId }
   const [dialog, setDialog] = useState<'agree' | 'decline' | 'withdraw' | 'delete' | null>(null);
   const handshake = appState.handshakes?.[handshakeId];
   const needsProof = !!handshake?.accept && !handshake.proof;
-  const [active, setActive] = useState<boolean | null>(() => getHandshakeSync()?.isActive() ?? null);
+  const active = useSyncExternalStore(onProofService, getProofService);
 
   // Beim Ansehen gleich nachsehen, ob Neues wartet
   useEffect(() => {
-    let cancelled = false;
-    const sync = getHandshakeSync();
-    void sync?.sync().then(() => {
-      if (!cancelled) setActive(sync.isActive());
-    });
-    return () => {
-      cancelled = true;
-    };
+    void getHandshakeSync()?.sync();
   }, [handshakeId, needsProof]);
 
   if (!handshake) {
@@ -345,11 +338,13 @@ export const HandshakeView: React.FC<{ handshakeId: string }> = ({ handshakeId }
             </div>
           ) : (
             <div className="note" data-testid="proof-waiting">
-              <p className="note-title">{active === false ? 'Noch kein Nachweis' : 'Der Nachweis ist unterwegs'}</p>
+              <p className="note-title">{active ? 'Der Nachweis ist unterwegs' : 'Noch kein Nachweis'}</p>
               <p className="small">
                 {active === false
                   ? 'Der Nachweis auf der Doichain ist bei diesem Dienst noch nicht eingeschaltet. Eure Unterschriften gelten trotzdem und stehen im Beleg.'
-                  : 'Einmal am Tag wandern alle neuen Handschläge gemeinsam in die Doichain. Danach steht hier, seit wann eurer nachweisbar ist.'}
+                  : active === null
+                    ? 'Dein Gerät hat den Dienst noch nicht erreicht. Es versucht es von selbst wieder. Eure Unterschriften gelten schon jetzt.'
+                    : 'Einmal am Tag wandern alle neuen Handschläge gemeinsam in die Doichain. Danach steht hier, seit wann eurer nachweisbar ist.'}
               </p>
             </div>
           )}
