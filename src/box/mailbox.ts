@@ -13,7 +13,7 @@
  * beide Geräte gleichzeitig.
  */
 
-import { store } from '../store/automerge-store';
+import { store, type RemovedContact } from '../store/automerge-store';
 import { activeLimit, effectiveFields, projectFields, sanitizeLimit, shareStamp, shareState } from '../utils/policy';
 import { stableHash } from '../utils/hash';
 import { SCHEMA_VERSION, isSchemaCompatible, type Connection } from '../types';
@@ -21,6 +21,7 @@ import { deriveChannels, importBoxPrivateKey, openBox, sealBox, type BoxChannels
 
 const STATE_KEY = 'adressbuch.postfach';
 const OFF_KEY = 'adressbuch.postfach.aus';
+const CLEAR_KEY = 'adressbuch.postfach.leeren';
 const PUSH_DELAY_MS = 1500;
 const PULL_INTERVAL_MS = 5 * 60 * 1000;
 const CHUNK = 100;
@@ -41,6 +42,9 @@ interface SlotState {
 
 /** Fächer verfallen beim Dienst nach 180 Tagen ohne Überschreiben */
 const REFRESH_MS = 30 * 24 * 60 * 60 * 1000;
+
+/** Fächer entfernter Kontakte, die noch zu leeren sind: Kontakt → Angaben dazu */
+type ClearList = Record<string, { pubKey: string; at: number; placed: boolean }>;
 
 export type MailboxStatus = 'idle' | 'ok' | 'unavailable' | 'off';
 
@@ -89,6 +93,7 @@ export class Mailbox {
   private pushTimer: ReturnType<typeof setTimeout> | null = null;
   private pullTimer: ReturnType<typeof setInterval> | null = null;
   private unsubscribe: (() => void) | null = null;
+  private clearList: ClearList = {};
   private stopped = true;
   private status: MailboxStatus = 'idle';
   private readonly onWake = () => {
@@ -106,13 +111,27 @@ export class Mailbox {
     } catch {
       this.state = {};
     }
+    try {
+      const parsed = JSON.parse(safeGet(CLEAR_KEY) || '{}');
+      if (parsed && typeof parsed === 'object') this.clearList = parsed as ClearList;
+    } catch {
+      this.clearList = {};
+    }
   }
 
   /** Beginnt, Änderungen abzulegen und regelmäßig abzuholen */
   start(): void {
     if (!this.stopped) return;
     this.stopped = false;
-    this.unsubscribe = store.onChange(() => this.schedulePush());
+    const stopChanges = store.onChange(() => this.schedulePush());
+    const stopRemovals = store.onRemove((removed) => {
+      this.discard(removed);
+      this.schedulePush();
+    });
+    this.unsubscribe = () => {
+      stopChanges();
+      stopRemovals();
+    };
     this.pullTimer = setInterval(() => this.sync(), PULL_INTERVAL_MS);
     if (typeof window !== 'undefined') {
       window.addEventListener('online', this.onWake);
@@ -204,8 +223,70 @@ export class Mailbox {
     return result;
   }
 
+  /** Merkt vor, dass die Fächer entfernter Kontakte zu leeren sind, auch über einen Neustart hinweg */
+  discard(removed: RemovedContact[]): void {
+    for (const { id, peerPubKey, at } of removed) {
+      this.clearList[id] = { pubKey: peerPubKey, at, placed: !!this.state[id]?.out };
+    }
+    this.saveClearList();
+  }
+
+  private saveClearList(): void {
+    safeSet(CLEAR_KEY, Object.keys(this.clearList).length > 0 ? JSON.stringify(this.clearList) : null);
+  }
+
+  /**
+   * Überschreibt die Fächer entfernter Kontakte mit einer leeren Karte. Das
+   * wirkt wie eine widerrufene Freigabe: Der letzte Stand ist beim Dienst weg,
+   * und die App des Kontakts nimmt die Angaben zurück. Geleert wird nur nach
+   * ausdrücklichem Entfernen, nie allein deshalb, weil ein Kontakt fehlt.
+   */
+  private async clearRemoved(): Promise<void> {
+    const known = new Set(this.linked().map((connection) => connection.id));
+    const pending: Array<{ id: string; slot: string; data: string }> = [];
+    for (const [id, { pubKey, at, placed }] of Object.entries(this.clearList)) {
+      const entry = this.state[id];
+      // Wieder verbunden, oder es wurde nie etwas abgelegt: nichts zu leeren
+      if (known.has(id) || !(placed || entry?.out)) {
+        delete this.clearList[id];
+        continue;
+      }
+      try {
+        if (!this.privateKey) this.privateKey = importBoxPrivateKey(this.keys.privateKey);
+        const { outbound } = await deriveChannels(await this.privateKey, this.keys.publicKey, pubKey);
+        const now = Date.now();
+        const data = await sealBox(outbound.key, {
+          t: 'karte',
+          n: Math.max(now, (entry?.n ?? 0) + 1),
+          schemaVersion: SCHEMA_VERSION,
+          fields: {},
+          at: Math.max(now, at),
+        });
+        pending.push({ id, slot: outbound.slot, data });
+      } catch (error) {
+        console.warn('Postfach: Fach eines entfernten Kontakts ließ sich nicht berechnen', error);
+        delete this.clearList[id];
+      }
+    }
+    this.saveClearList();
+
+    for (let i = 0; i < pending.length; i += CHUNK) {
+      const chunk = pending.slice(i, i + CHUNK);
+      const result = await this.post({ put: Object.fromEntries(chunk.map((item) => [item.slot, item.data])) });
+      for (const { id, slot } of chunk) {
+        // "full" heißt: Das Fach gibt es beim Dienst nicht mehr
+        if (!result.put?.[slot] && !result.full?.includes(slot)) continue;
+        delete this.clearList[id];
+        delete this.state[id];
+      }
+      this.saveState();
+      this.saveClearList();
+    }
+  }
+
   /** Legt für jeden Kontakt den aktuellen Stand ab, wenn er sich geändert hat */
   async push(): Promise<void> {
+    if (Object.keys(this.clearList).length > 0) await this.clearRemoved();
     const doc = store.getDoc();
     const connections = this.linked();
 
@@ -213,7 +294,7 @@ export class Mailbox {
     const known = new Set(connections.map((connection) => connection.id));
     let pruned = false;
     for (const id of Object.keys(this.state)) {
-      if (!known.has(id)) {
+      if (!known.has(id) && !this.clearList[id]) {
         delete this.state[id];
         this.channels.delete(id);
         pruned = true;

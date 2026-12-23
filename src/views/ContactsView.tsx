@@ -376,8 +376,9 @@ export const ContactsView: React.FC = () => {
                     : `${selectedLinked} davon sind verbundene Kontakte.`}
                 </strong>{' '}
                 Die Verbindung wird getrennt. Was diese Kontakte bereits von dir erhalten haben, lässt
-                sich von hier aus nicht sicher löschen. Wer gerade nicht verbunden ist, behält deine
-                Angaben.
+                sich von hier aus nicht sicher löschen. Bei allen, die gerade nicht verbunden sind, nimmt die App
+                deine Angaben zurück, sobald sie sie das nächste Mal öffnen. Dafür muss auf beiden Seiten das
+                Postfach eingeschaltet sein.
               </p>
             )}
             {selectedTrusted > 0 && (

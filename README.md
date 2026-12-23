@@ -330,7 +330,7 @@ Nutzer müssen nichts einrichten. Wer die App **bereitstellt**, braucht Folgende
    liefert auch die fertige App aus – **ein einziger Dienst genügt.**
 3. **Empfohlen: ein TURN-Server** (z. B. [coturn](https://github.com/coturn/coturn)). Aus
    manchen Netzen (Mobilfunk, Firmen- und Gäste-WLAN) kommt ohne ihn keine direkte Verbindung
-   zustande. Ohne eigene Angabe werden nur öffentliche STUN-Server verwendet.
+   zustande. Ohne eigene Angabe wird nur der öffentliche STUN-Server von Google verwendet.
 
 ### Bereitstellen
 
@@ -429,8 +429,10 @@ Update kann es einen Tag dauern, bis Android das geänderte Manifest übernimmt.
   die direkte, verschlüsselte Verbindung zwischen den Geräten.
 - **Speichert:** nichts.
 
-Hinweis: Mit den voreingestellten öffentlichen STUN-Servern (Google, Mozilla) erfahren deren
-Betreiber die IP-Adresse der Geräte. Wer das vermeiden will, trägt eigene Server ein.
+Hinweis: Mit dem voreingestellten öffentlichen STUN-Server erfährt dessen Betreiber (Google)
+die IP-Adresse der Geräte. Wer das vermeiden will, trägt eigene Server ein. Mit nur einem Server
+kann **Verbindung prüfen** nicht vergleichen, ob das Netz jeder Gegenstelle dieselbe Adresse
+zeigt, und meldet deshalb höchstens „vermutlich geeignet“.
 
 ---
 
@@ -616,6 +618,7 @@ Wer gerade verbunden ist, steht nicht im Adressbuch. Das weiß nur das einzelne 
   dem öffentlichen Schlüssel des anderen (ECDH über P-256, HKDF, AES-256-GCM). Der Dienst kann
   den Inhalt nicht lesen. Er sieht aber, wann und von welcher Netzadresse ein Fach geschrieben
   oder abgeholt wird, und kann daraus schließen, welche Netzadressen miteinander zu tun haben.
+  Wird ein Kontakt entfernt, überschreibt die App sein Fach mit einer leeren Karte.
   Es gibt keine Folgenlosigkeit: Wer später einen privaten Geräteschlüssel erbeutet und Fächer
   aufgezeichnet hat, kann sie nachträglich lesen. Der Geräteschlüssel dient zugleich dem
   Signieren und der Schlüsselvereinbarung. Die Umsetzung ist von niemandem außer dem Autor

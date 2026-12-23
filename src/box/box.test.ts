@@ -239,4 +239,64 @@ describe('Postfach: ablegen und abholen', () => {
     await mailbox.push();
     expect(JSON.parse(memory.get('adressbuch.postfach') ?? '{}')).toEqual({});
   });
+
+  it('leert das Fach eines entfernten Kontakts, auch wenn der Dienst erst nach einem Neustart erreichbar ist', async () => {
+    const service = fakeService();
+    const theirs = await deriveChannels(await importBoxPrivateKey(peer.privateKey), peer.publicKey, me.publicKey);
+    const read = async () =>
+      (await openBox(theirs.inbound.key, service.slots.get(theirs.inbound.slot)!.data)) as { n: number; at: number; fields: object };
+    const mailbox = new Mailbox('http://dienst/box', me, service.request);
+    mailbox.start();
+    await mailbox.sync();
+    const before = await read();
+    expect(before.fields).toEqual({ firstName: 'Otto', phoneMobile: '0171 1' });
+
+    service.setDown(true);
+    await store.removeConnection(peerId);
+    await mailbox.sync();
+    mailbox.stop();
+    expect(memory.has('adressbuch.postfach.leeren')).toBe(true);
+
+    service.setDown(false);
+    await new Mailbox('http://dienst/box', me, service.request).push();
+    const after = await read();
+    expect(after.fields).toEqual({});
+    expect(after.n).toBeGreaterThan(before.n);
+    expect(after.at).toBeGreaterThanOrEqual(before.at);
+    expect(service.slots.size).toBe(1);
+    expect(memory.has('adressbuch.postfach.leeren')).toBe(false);
+    expect(JSON.parse(memory.get('adressbuch.postfach')!)).toEqual({});
+  });
+
+  it('leert nichts, wenn ein Kontakt nur fehlt, ohne entfernt worden zu sein', async () => {
+    const service = fakeService();
+    const mailbox = new Mailbox('http://dienst/box', me, service.request);
+    mailbox.start();
+    await mailbox.sync();
+    const requests = service.requests();
+    const [stored] = [...service.slots.values()];
+    await resetStore(store);
+    await mailbox.push();
+    mailbox.stop();
+    expect(service.requests()).toBe(requests);
+    expect([...service.slots.values()]).toEqual([stored]);
+  });
+
+  it('wieder verbunden, bevor geleert wurde: Der neue Stand gilt', async () => {
+    const service = fakeService();
+    const theirs = await deriveChannels(await importBoxPrivateKey(peer.privateKey), peer.publicKey, me.publicKey);
+    const mailbox = new Mailbox('http://dienst/box', me, service.request);
+    mailbox.start();
+    await mailbox.sync();
+    service.setDown(true);
+    await store.removeConnection(peerId);
+    await mailbox.sync();
+    await store.addConnection(peerId, peer.publicKey, ['firstName']);
+    service.setDown(false);
+    await mailbox.sync();
+    mailbox.stop();
+    const content = (await openBox(theirs.inbound.key, service.slots.get(theirs.inbound.slot)!.data)) as { fields: object };
+    expect(content.fields).toEqual({ firstName: 'Otto' });
+    expect(memory.has('adressbuch.postfach.leeren')).toBe(false);
+  });
 });

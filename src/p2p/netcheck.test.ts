@@ -3,7 +3,7 @@
  */
 
 import { describe, expect, it } from 'vitest';
-import { assessCandidates, describeResult, hasRelayServer, parseCandidate, withServerCount, type ParsedCandidate } from './netcheck';
+import { assessCandidates, countUsableStunServers, describeResult, hasRelayServer, parseCandidate, withServerCount, type ParsedCandidate } from './netcheck';
 
 const parse = (lines: string[]): ParsedCandidate[] => lines.map((line) => parseCandidate(line)!).filter(Boolean);
 
@@ -52,6 +52,15 @@ describe('Netz einschätzen', () => {
       false
     );
     expect(withServerCount(result, 1)).toMatchObject({ verdict: 'likely', stable: null });
+  });
+
+  it('zählt nur Hilfsserver, die keine Störung gemeldet haben', () => {
+    const servers = [{ urls: 'stun:a.example.org:19302' }, { urls: ['stun:b.example.org', 'turn:c.example.org'] }];
+    expect(countUsableStunServers(servers)).toBe(2);
+    // Der Browser nennt den üblichen Port, auch wenn er nicht eingetragen ist
+    expect(countUsableStunServers(servers, ['stun:b.example.org:3478'])).toBe(1);
+    expect(countUsableStunServers(servers, ['turn:c.example.org:3478?transport=udp'])).toBe(2);
+    expect(countUsableStunServers([servers[0], servers[0]])).toBe(1);
   });
 
   it('schwierig: derselbe Anschluss zeigt jeder Gegenstelle eine andere Adresse', () => {

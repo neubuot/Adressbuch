@@ -58,6 +58,37 @@ test('Änderung kommt über das Postfach an, ohne dass beide gleichzeitig online
   await anna.context.close();
 });
 
+test('Kontakt entfernt: Die Angaben verschwinden auch bei jemandem, der gerade nicht da ist', async ({ browser }) => {
+  const otto = await openApp(browser);
+  const anna = await openApp(browser);
+  await onboard(otto.page, 'Otto', 'Vermittler');
+  await onboard(anna.page, 'Anna', 'Muster');
+  await fillCard(otto.page, { phoneMobile: '+49 160 1111111' });
+  await connect(otto.page, anna.page, 'Nur Name und Telefon', 'Nur Name und Telefon');
+  await anna.page.goto('/#/');
+  await anna.page.getByRole('link', { name: /Otto Vermittler/ }).click();
+  await expect(sectionByTitle(anna.page, 'Angaben')).toContainText('+49 160 1111111');
+  await anna.page.close();
+
+  await otto.page.goto('/#/');
+  const row = otto.page.getByRole('link', { name: /Anna Muster/ });
+  await expect(row).toContainText('Gerade offline', { timeout: 30000 });
+  await row.click();
+  await otto.page.getByRole('button', { name: 'Kontakt entfernen' }).click();
+  const deposit = nextDeposit(otto.page);
+  await otto.page.getByRole('dialog').getByRole('button', { name: 'Kontakt entfernen' }).click();
+  await deposit;
+  await otto.context.close();
+
+  const again = await anna.context.newPage();
+  await again.goto('/#/aktuelles');
+  await expect(again.getByText('+49 160 1111111').first()).toBeVisible({ timeout: 20000 });
+  await again.goto('/#/');
+  await again.locator('a[href*="kontakt"]').filter({ hasText: /Otto|Unbekannt|Kontakt/ }).first().click();
+  await expect(again.locator('a[href^="tel:"]')).toHaveCount(0);
+  await anna.context.close();
+});
+
 test('Postfach ausgeschaltet: nichts wird abgelegt, nichts abgeholt', async ({ browser }) => {
   const otto = await openApp(browser);
   const anna = await openApp(browser);
