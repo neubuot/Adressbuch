@@ -246,6 +246,9 @@ export const MoreView: React.FC<{ showInstall?: boolean }> = ({ showInstall }) =
         <p className="small muted" style={{ marginTop: 'var(--s-2)' }}>
           Wenn etwas nicht so läuft wie erwartet, nenne bitte diese Version.
         </p>
+        <p style={{ marginTop: 'var(--s-3)' }}>
+          <a href={href('impressum')}>Impressum</a>
+        </p>
       </Section>
     </Page>
   );

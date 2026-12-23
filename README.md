@@ -354,6 +354,11 @@ adressbuch.example.org {
 Die App erwartet den Vermittlungsdienst unter derselben Adresse wie sich selbst (Pfad
 `/signal`). Es ist also nichts weiter einzustellen.
 
+### Impressum
+
+Die Angaben des Anbieters stehen in `src/operator.ts`. Betreibst du die App selbst, trage dort vor
+dem Bauen deine eigenen ein.
+
 ### Einstellungen (alle freiwillig)
 
 Werden beim Bauen fest in die App übernommen. Vorlage: [.env.example](.env.example).

@@ -6,6 +6,7 @@ import { useState } from 'react';
 import { store } from '../store/automerge-store';
 import { href } from '../router';
 import { Icon } from '../ui/Icon';
+import { LegalLinks } from '../ui/LegalLinks';
 
 export const OnboardingView: React.FC<{ invited: boolean; listInvite?: boolean; onDone: () => void }> = ({
   invited,
@@ -115,6 +116,7 @@ export const OnboardingView: React.FC<{ invited: boolean; listInvite?: boolean; 
           </p>
         </div>
       </details>
+      <LegalLinks />
     </main>
   );
 };

@@ -12,6 +12,8 @@ import { MoreView } from './views/MoreView';
 import { NewsView } from './views/NewsView';
 import { countUnseen, getActivitySeenAt } from './model/activity';
 import { OnboardingView } from './views/OnboardingView';
+import { LegalLinks } from './ui/LegalLinks';
+import { ImprintView } from './views/ImprintView';
 import { Page } from './ui/Page';
 import { InviteFriends } from './ui/InviteFriends';
 import { Icon, type IconName } from './ui/Icon';
@@ -165,6 +167,16 @@ function AppContent() {
     mainRef.current?.focus({ preventScroll: true });
   }, [routeKey]);
 
+  if (route[0] === 'impressum') {
+    // Immer lesbar, auch ohne Adressbuch und bei gesperrten Daten
+    const hasBook = !!(appState.myCard.firstName || appState.myCard.lastName);
+    return (
+      <main className="shell-main" id="inhalt">
+        <ImprintView back={hasBook ? { href: href('mehr'), label: 'Mehr' } : { href: href(), label: 'Zur App' }} />
+      </main>
+    );
+  }
+
   if (!isLoaded) {
     return (
       <div className="welcome" aria-busy="true">
@@ -217,6 +229,7 @@ function AppContent() {
         <Suspense fallback={<p className="muted">Wird geladen …</p>}>
           <LinkCardView key={route[1] ?? ''} token={route[1]} />
         </Suspense>
+        <LegalLinks />
       </main>
     );
   }
@@ -227,6 +240,7 @@ function AppContent() {
         <Suspense fallback={<p className="muted">Wird geladen …</p>}>
           <RequestView key={route[1] ?? ''} token={route[1]} />
         </Suspense>
+        <LegalLinks />
       </main>
     );
   }
@@ -238,6 +252,7 @@ function AppContent() {
         <Suspense fallback={<p className="muted">Wird geladen …</p>}>
           <PairView />
         </Suspense>
+        <LegalLinks />
       </main>
     );
   }
@@ -248,6 +263,7 @@ function AppContent() {
         <Suspense fallback={<p className="muted">Wird geladen …</p>}>
           <RecoverView />
         </Suspense>
+        <LegalLinks />
       </main>
     );
   }
