@@ -1,6 +1,6 @@
 # Bedienungsanleitung P2P Adressbuch
 
-Stand: App-Version 0.12.1 (Dezember 2026)
+Stand: App-Version 0.12.2 (Dezember 2026)
 
 Das P2P Adressbuch ist ein Adressbuch, das sich selbst aktuell hält. Jeder pflegt nur seine
 eigene Kontaktkarte und legt für jeden Kontakt fest, was dieser davon sehen darf. Ändert
