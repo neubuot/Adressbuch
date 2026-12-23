@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { onboard, openApp } from './helpers';
 
-test('Impressum: ohne Adressbuch, auf Gästeseiten und unter „Mehr“ erreichbar', async ({ browser }) => {
+test('Impressum und Datenschutz: ohne Adressbuch, auf Gästeseiten und unter „Mehr“ erreichbar', async ({ browser }) => {
   const { context, page } = await openApp(browser);
 
   // Erster Start: Der Link öffnet ein neues Fenster, angefangene Eingaben bleiben stehen
@@ -18,6 +18,7 @@ test('Impressum: ohne Adressbuch, auf Gästeseiten und unter „Mehr“ erreichb
   for (const path of ['/#/k/unbekannt', '/#/a/unbekannt', '/#/koppeln']) {
     await page.goto(path);
     await expect(page.getByRole('link', { name: 'Impressum' })).toBeVisible();
+    await expect(page.getByRole('link', { name: 'Datenschutz' })).toBeVisible();
   }
 
   // Mit Adressbuch
@@ -28,5 +29,9 @@ test('Impressum: ohne Adressbuch, auf Gästeseiten und unter „Mehr“ erreichb
   await expect(page.getByTestId('imprint')).toBeVisible();
   await page.getByRole('link', { name: 'Mehr' }).click();
   await expect(page.getByTestId('app-version')).toBeVisible();
+  await page.getByRole('link', { name: 'Datenschutz' }).click();
+  await expect(page.getByRole('heading', { name: 'Datenschutzhinweis' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '11. Deine Rechte' })).toBeVisible();
+  await expect(page.locator('main')).toContainText('WEBanizer AG, Schulgasse 5, 84359 Simbach am Inn');
   await context.close();
 });

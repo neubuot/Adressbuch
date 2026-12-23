@@ -354,10 +354,12 @@ adressbuch.example.org {
 Die App erwartet den Vermittlungsdienst unter derselben Adresse wie sich selbst (Pfad
 `/signal`). Es ist also nichts weiter einzustellen.
 
-### Impressum
+### Impressum und Datenschutz
 
 Die Angaben des Anbieters stehen in `src/operator.ts`. Betreibst du die App selbst, trage dort vor
-dem Bauen deine eigenen ein.
+dem Bauen deine eigenen ein. Der Datenschutzhinweis in `src/views/PrivacyView.tsx` beschreibt den Betrieb
+unter adr.sendlabs.de (Hoster, Protokolle, Fristen). Ersetze ihn durch deinen eigenen. Schaltest du den
+Import aus Google oder Microsoft frei, ergänze ihn vorher.
 
 ### Einstellungen (alle freiwillig)
 
