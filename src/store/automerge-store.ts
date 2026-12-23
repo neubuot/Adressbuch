@@ -38,7 +38,7 @@ import {
 import { manualOverrides, mergeRecords } from '../model/merge';
 import type { IncomingContact } from '../model/dedupe';
 import { createUuid, isFromNewerApp, migrateState, needsMigration } from './migrate';
-import { isExpired, keepFields, sanitizeRemoteCard, sanitizeStamp, type ShareLimit } from '../utils/policy';
+import { isExpired, keepFields, sanitizeRemoteCard, sanitizeStamp, shareStamp, type ShareLimit } from '../utils/policy';
 import { isCardField } from '../model/fields';
 import { createVaultKey, MAX_TRUSTED, MIN_TRUSTED } from '../trust/vault';
 import { displayNameOfCard } from '../model/contact';
@@ -230,10 +230,19 @@ function settleMerge(before: BeforeMerge, merged: Automerge.Doc<AppState>): Auto
   });
 }
 
+/** Ein verbundener Kontakt, der auf diesem Gerät ausdrücklich entfernt wurde */
+export interface RemovedContact {
+  id: string;
+  peerPubKey: string;
+  /** Zeitstempel der letzten Freigabe, siehe shareStamp */
+  at: number;
+}
+
 export class AutomergeStore {
   private doc: Automerge.Doc<AppState>;
   private docId = 'myCard';
   private changeListeners: Array<(doc: Automerge.Doc<AppState>) => void> = [];
+  private removeListeners = new Set<(removed: RemovedContact[]) => void>();
   private blocked: StoreBlock = null;
   private isNew = true;
   /** Laufender Schreibvorgang und der eine, der danach folgt */
@@ -1159,6 +1168,15 @@ export class AutomergeStore {
     const present = [...new Set(ids)].filter((id) => !!this.doc.connections[id]);
     if (present.length === 0) return 0;
     const gone = new Set(present);
+    // Für das Postfach festhalten, solange die Schlüssel noch bekannt sind
+    const unlinked: RemovedContact[] = present
+      .map((id) => this.doc.connections[id])
+      .filter((connection) => connection.kind !== 'local' && !!connection.peerPubKey)
+      .map((connection) => ({
+        id: connection.id,
+        peerPubKey: connection.peerPubKey,
+        at: shareStamp(this.doc.myCard, connection),
+      }));
     const label = present.length === 1 ? `Kontakt ${present[0]} entfernt` : `${present.length} Kontakte entfernt`;
     await this.change(label, (doc) => {
       for (const id of present) {
@@ -1177,6 +1195,7 @@ export class AutomergeStore {
         }
       }
     });
+    if (unlinked.length > 0) for (const listener of this.removeListeners) listener(unlinked);
     return present.length;
   }
 
@@ -1852,6 +1871,16 @@ export class AutomergeStore {
     await this.save();
     this.notifyListeners();
     return next;
+  }
+
+  /**
+   * Meldet verbundene Kontakte, die auf diesem Gerät ausdrücklich entfernt
+   * wurden. Verschwindet ein Kontakt auf anderem Weg (Datenverlust,
+   * eingespielte Sicherung, Abgleich), wird nichts gemeldet.
+   */
+  onRemove(listener: (removed: RemovedContact[]) => void): () => void {
+    this.removeListeners.add(listener);
+    return () => void this.removeListeners.delete(listener);
   }
 
   onChange(listener: (doc: Automerge.Doc<AppState>) => void): () => void {

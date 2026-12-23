@@ -617,8 +617,9 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
             </p>
             <p>
               <strong>Ehrlich gesagt:</strong> Was {name} bereits von dir erhalten hat, lässt sich von
-              hier aus nicht sicher löschen. Ist {name} gerade nicht verbunden, bleiben deine Angaben
-              dort stehen.
+              hier aus nicht sicher löschen. Ist {name} gerade nicht verbunden, nimmt die App dort deine
+              Angaben zurück, sobald {name} sie das nächste Mal öffnet. Dafür muss auf beiden Seiten das
+              Postfach eingeschaltet sein.
             </p>
           </>
         )}

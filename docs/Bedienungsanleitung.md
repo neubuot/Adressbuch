@@ -1,6 +1,6 @@
 # Bedienungsanleitung P2P Adressbuch
 
-Stand: App-Version 0.10.0 (Dezember 2026)
+Stand: App-Version 0.10.1 (Dezember 2026)
 
 Das P2P Adressbuch ist ein Adressbuch, das sich selbst aktuell hält. Jeder pflegt nur seine
 eigene Kontaktkarte und legt für jeden Kontakt fest, was dieser davon sehen darf. Ändert
@@ -231,6 +231,10 @@ In der Kontaktliste auf **Auswählen** tippen und Kontakte ankreuzen. Für die A
 Im Kontakt ganz unten auf **Kontakt entfernen** (bei verbundenen Kontakten) oder
 **Eintrag löschen** (bei nicht verbundenen Einträgen). Der Eintrag und deine Notizen dazu
 werden aus deinem Adressbuch gelöscht.
+
+Bei verbundenen Kontakten zieht die App dabei auch deine Angaben zurück. Ist die Person gerade
+nicht da, geschieht das, sobald sie ihre App das nächste Mal öffnet. Dafür muss auf beiden
+Seiten das Postfach eingeschaltet sein.
 
 ---
 

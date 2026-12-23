@@ -109,10 +109,23 @@ export function withServerCount(result: NetCheckResult, stunServers: number): Ne
   return result.verdict === 'open' && stunServers < 2 ? { ...result, verdict: 'likely', stable: null } : result;
 }
 
-function countStunServers(servers: RTCIceServer[]): number {
-  return servers
+/** Bringt die Adresse eines Hilfsservers auf eine Form: Ohne Angabe gilt der übliche Port */
+function serverName(url: string): string {
+  const name = url.trim().toLowerCase().split('?')[0];
+  return /:\d+$/.test(name) ? name : `${name}:${name.startsWith('stuns:') ? 5349 : 3478}`;
+}
+
+/**
+ * Zählt die STUN-Server, von denen keine Störung gemeldet wurde. Ein
+ * eingetragener Server, den es nicht mehr gibt, taugt nicht zum Vergleich.
+ */
+export function countUsableStunServers(servers: RTCIceServer[], failedUrls: Iterable<string> = []): number {
+  const failed = new Set(Array.from(failedUrls, serverName));
+  const configured = servers
     .flatMap((server) => (Array.isArray(server.urls) ? server.urls : [server.urls]))
-    .filter((url) => /^stuns?:/i.test(String(url))).length;
+    .filter((url) => /^stuns?:/i.test(String(url)))
+    .map((url) => serverName(String(url)));
+  return [...new Set(configured)].filter((name) => !failed.has(name)).length;
 }
 
 /** Kurze Zeile zum Weitergeben, ohne Adressen */
@@ -132,9 +145,18 @@ export async function runNetworkCheck(servers: RTCIceServer[], timeoutMs = GATHE
 
   const connection = new RTCPeerConnection({ iceServers: servers });
   const candidates: ParsedCandidate[] = [];
+  const failedUrls = new Set<string>();
+  // Ist die Zeit um, bevor alle Server geantwortet haben, fehlt der Vergleich
+  let complete = true;
   try {
+    connection.addEventListener('icecandidateerror', (event) => {
+      if (event.url) failedUrls.add(event.url);
+    });
     const finished = new Promise<void>((resolve) => {
-      const timer = setTimeout(resolve, timeoutMs);
+      const timer = setTimeout(() => {
+        complete = false;
+        resolve();
+      }, timeoutMs);
       connection.addEventListener('icecandidate', (event) => {
         if (!event.candidate) {
           clearTimeout(timer);
@@ -152,5 +174,6 @@ export async function runNetworkCheck(servers: RTCIceServer[], timeoutMs = GATHE
   } finally {
     connection.close();
   }
-  return withServerCount(assessCandidates(candidates, relayConfigured), countStunServers(servers));
+  const usable = complete ? countUsableStunServers(servers, failedUrls) : 0;
+  return withServerCount(assessCandidates(candidates, relayConfigured), usable);
 }
