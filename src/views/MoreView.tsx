@@ -248,6 +248,8 @@ export const MoreView: React.FC<{ showInstall?: boolean }> = ({ showInstall }) =
         </p>
         <p style={{ marginTop: 'var(--s-3)' }}>
           <a href={href('impressum')}>Impressum</a>
+          {' · '}
+          <a href={href('datenschutz')}>Datenschutz</a>
         </p>
       </Section>
     </Page>

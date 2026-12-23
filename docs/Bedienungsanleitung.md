@@ -1,6 +1,6 @@
 # Bedienungsanleitung P2P Adressbuch
 
-Stand: App-Version 0.10.3 (Dezember 2026)
+Stand: App-Version 0.10.4 (Dezember 2026)
 
 Das P2P Adressbuch ist ein Adressbuch, das sich selbst aktuell hält. Jeder pflegt nur seine
 eigene Kontaktkarte und legt für jeden Kontakt fest, was dieser davon sehen darf. Ändert
@@ -92,7 +92,7 @@ Die App hat vier Bereiche. Auf dem Handy stehen sie unten, am Computer links.
 | **Kontakte** | Alle Kontakte mit Suche, Tags und Mehrfachauswahl, dazu **Karte zeigen**, **Kontakt verbinden** und **+** zum Anlegen |
 | **Aktuelles** | Neue Karten, was sich bei deinen Kontakten geändert hat, Geburtstage, lange nicht gesprochen, Vorstellungen |
 | **Meine Karte** | Deine Karte zum Zeigen und deine eigenen Angaben, die du anderen freigeben kannst |
-| **Mehr** | Sicherung, Geräte, Links, Listen, Anschriften, Import und Export, Einstellungen, Impressum |
+| **Mehr** | Sicherung, Geräte, Links, Listen, Anschriften, Import und Export, Einstellungen, Impressum, Datenschutz |
 
 Oben rechts steht in jeder Ansicht der orange Knopf **Freunde einladen**
 ([Abschnitt 8](#8-freunde-einladen)).

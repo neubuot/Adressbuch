@@ -1663,3 +1663,19 @@ label.row:hover {
   display: inline-block;
   padding: var(--s-3);
 }
+
+/* Längere Texte wie der Datenschutzhinweis */
+
+.prose {
+  max-width: 42rem;
+  overflow-wrap: anywhere;
+}
+
+.prose ul {
+  padding-left: var(--s-4);
+  list-style: disc;
+}
+
+.prose li + li {
+  margin-top: var(--s-1);
+}

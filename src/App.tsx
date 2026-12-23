@@ -14,6 +14,7 @@ import { countUnseen, getActivitySeenAt } from './model/activity';
 import { OnboardingView } from './views/OnboardingView';
 import { LegalLinks } from './ui/LegalLinks';
 import { ImprintView } from './views/ImprintView';
+import { PrivacyView } from './views/PrivacyView';
 import { Page } from './ui/Page';
 import { InviteFriends } from './ui/InviteFriends';
 import { Icon, type IconName } from './ui/Icon';
@@ -167,12 +168,13 @@ function AppContent() {
     mainRef.current?.focus({ preventScroll: true });
   }, [routeKey]);
 
-  if (route[0] === 'impressum') {
+  if (route[0] === 'impressum' || route[0] === 'datenschutz') {
     // Immer lesbar, auch ohne Adressbuch und bei gesperrten Daten
     const hasBook = !!(appState.myCard.firstName || appState.myCard.lastName);
+    const back = hasBook ? { href: href('mehr'), label: 'Mehr' } : { href: href(), label: 'Zur App' };
     return (
       <main className="shell-main" id="inhalt">
-        <ImprintView back={hasBook ? { href: href('mehr'), label: 'Mehr' } : { href: href(), label: 'Zur App' }} />
+        {route[0] === 'impressum' ? <ImprintView back={back} /> : <PrivacyView back={back} />}
       </main>
     );
   }
