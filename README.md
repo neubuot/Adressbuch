@@ -306,6 +306,7 @@ Unter **Mehr → Über diese App** stehen die Version, der Stand und das Datum, 
 | **Tags** | Kontakte ordnen und filtern |
 | **Export** | CSV, vCard oder JSON; Reihenfolge wählbar, Auswahl nach Tags |
 | **Sicherung** | Verschlüsselt, mit Wiederherstellung auf einem anderen Gerät |
+| **Eigenes Bild** | Foto auf der Karte, auf dem Gerät zugeschnitten und verkleinert, je Kontakt, Link und Liste einzeln freigegeben |
 | **Karte als Link** | Kontaktdaten als Link oder QR-Code, lesbar ohne die App, immer aktuell, einzeln zurückziehbar |
 | **Karten tauschen** | Code zeigen, die andere Person schickt ihre Karte ohne App zurück und kann daraus ein eigenes Adressbuch machen |
 | **Gratulieren, Bescheid sagen** | Fertige Nachricht zum Geburtstag oder nach einer neuen Nummer, gesendet per WhatsApp, SMS oder E-Mail |

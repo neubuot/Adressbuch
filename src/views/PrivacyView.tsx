@@ -83,6 +83,7 @@ export const PrivacyView: React.FC<{ back: { href: string; label: string } }> = 
     <Section title="7. Wer deine Angaben sieht">
       <div className="stack small prose">
         <p>Deine Kontakte sehen nur, was du für sie freigibst. Wer einen Kartenlink hat, sieht die Angaben dieses Links. In einer gemeinsamen Liste sehen alle Teilnehmer die dort eingetragenen Angaben. Du kannst Freigaben ändern und Links zurückziehen. Was jemand schon gesehen oder gespeichert hat, lässt sich nicht zurückholen.</p>
+        <p>Ein Bild auf deiner Karte ist freiwillig. Dein Gerät verkleinert es und lässt dabei Zusatzangaben wie den Aufnahmeort weg. Das Original wird nicht übertragen. Das verkleinerte Bild sehen nur die Kontakte, Links und Listen, für die du es einschaltest.</p>
         <p>Importierst du Kontakte aus einer Datei oder dem Telefonbuch, bleiben sie zunächst auf deinem Gerät. Auf das Telefonbuch greift die App nur zu, wenn du das auslöst und die Kontakte selbst auswählst.</p>
         <p>Einige Schaltflächen öffnen andere Dienste, zum Beispiel WhatsApp, eine Karte von Apple oder OpenStreetMap, LinkedIn, Xing oder GitHub. Erst wenn du sie antippst, erhält der Dienst Daten, etwa die Telefonnummer oder die Anschrift, die du öffnen willst. Dann gelten dessen Datenschutzhinweise.</p>
       </div>

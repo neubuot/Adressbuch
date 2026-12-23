@@ -2,6 +2,7 @@
  * vCard lesen und schreiben (Format der Telefonbücher von Handy und Computer)
  */
 
+import { photoData } from '../model/photo';
 import type { ContactExtra, RemoteCard } from '../types';
 import { splitStreet } from '../store/migrate';
 
@@ -72,6 +73,7 @@ export function toVCard(card: RemoteCard, notes?: string): string {
 
   lines.push(`N:${e(card.lastName)};${e(card.firstName)};;${e(card.titlePrefix)};${e(card.titleSuffix)}`);
   lines.push(`FN:${escapeValue(displayName)}`);
+  if (card.photo) lines.push(`PHOTO;ENCODING=b;TYPE=JPEG:${photoData(card.photo)}`);
   if (card.nickname) lines.push(`NICKNAME:${e(card.nickname)}`);
   if (card.organization || card.department) {
     lines.push(`ORG:${e(card.organization)}${card.department ? ';' + e(card.department) : ''}`);
@@ -127,19 +129,19 @@ function normalizeBirthday(value: string): string {
  * Liest eine oder mehrere vCards (Versionen 2.1, 3.0 und 4.0)
  */
 export function parseVCards(text: string): ImportedContact[] {
-  // Fortsetzungszeilen zusammenführen
+  // Fortsetzungszeilen zusammenführen. Ein „=“ am Zeilenende verbindet nur bei
+  // Quoted-Printable; bei einem Foto gehört es zu den Bilddaten
   const unfolded = text
     .replace(/\r\n/g, '\n')
     .replace(/\r/g, '\n')
-    .replace(/=\n(?=[^\n])/g, '=\u0000')
+    .replace(/^[^:\n]*QUOTED-PRINTABLE[^:\n]*:(?:[^\n]*=\n)+/gim, (part) => part.replace(/=\n/g, ''))
     .replace(/\n[ \t]/g, '');
 
   const contacts: ImportedContact[] = [];
   let current: ImportedContact | null = null;
   let formattedName = '';
 
-  for (const rawLine of unfolded.split('\n')) {
-    const line = rawLine.replace(/=\u0000/g, '');
+  for (const line of unfolded.split('\n')) {
     const colon = line.indexOf(':');
     if (colon === -1) continue;
 

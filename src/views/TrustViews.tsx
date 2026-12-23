@@ -136,7 +136,7 @@ export const TrustView: React.FC = () => {
               const deposited = trust.members[id].depositedAt;
               return (
                 <li className="row" key={id} data-testid="trust-member">
-                  <Avatar name={name} />
+                  <Avatar name={name} photo={connection?.remoteCard?.photo} />
                   <span className="row-main">
                     <span className="row-title">{name}</span>
                     <span className="row-sub">
@@ -245,7 +245,7 @@ export const TrustView: React.FC = () => {
               return (
                 <li key={connection.id}>
                   <a className="row" href={href('kontakt', connection.id, 'helfen')}>
-                    <Avatar name={name} />
+                    <Avatar name={name} photo={connection?.remoteCard?.photo} />
                     <span className="row-main">
                       <span className="row-title">{name}</span>
                       <span className="row-sub">Bei der Wiederherstellung helfen</span>

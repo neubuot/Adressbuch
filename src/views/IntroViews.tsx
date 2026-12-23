@@ -86,7 +86,7 @@ export const IntroduceView: React.FC<{ connectionId: string }> = ({ connectionId
               const intro = pending.get(pairKey(connectionId, other.id));
               return (
                 <li className="row" key={other.id}>
-                  <Avatar name={otherName} />
+                  <Avatar name={otherName} photo={other.remoteCard?.photo} />
                   <span className="row-main">
                     <span className="row-title">{otherName}</span>
                     {intro && (

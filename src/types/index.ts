@@ -8,7 +8,7 @@
  * wird nichts übertragen, damit kein Gerät Daten des anderen beschädigt.
  */
 export const SCHEMA_VERSION = '2.2.0';
-export const APP_VERSION = '0.10.4';
+export const APP_VERSION = '0.11.0';
 
 export function schemaMajor(version: string | undefined): number {
   const major = parseInt((version || '1').split('.')[0], 10);
@@ -62,6 +62,8 @@ export interface AddressCard {
   language: string;
   timezone: string;
   custom?: Record<string, string>;
+  /** Eigenes Bild (siehe model/photo.ts); fehlt, solange keines gewählt wurde */
+  photo?: string;
   updatedAt: string;
 }
 
@@ -99,7 +101,16 @@ export const ADDRESS_CARD_FIELDS = [
 
 export type AddressCardField = (typeof ADDRESS_CARD_FIELDS)[number];
 
-export type RemoteCard = Partial<Record<AddressCardField, string>>;
+/**
+ * Alles, was sich freigeben und übertragen lässt: die Textfelder und das Bild.
+ * Das Bild steht nicht in ADDRESS_CARD_FIELDS, weil Suche, Formulare, Tabellen
+ * und Dublettenprüfung nur mit Text umgehen.
+ */
+export const SHARED_FIELDS = [...ADDRESS_CARD_FIELDS, 'photo'] as const;
+
+export type SharedField = (typeof SHARED_FIELDS)[number];
+
+export type RemoteCard = Partial<Record<SharedField, string>>;
 
 /**
  * Private Angaben, die ich mir zu einem Kontakt mache.

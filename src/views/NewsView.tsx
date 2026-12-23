@@ -6,6 +6,7 @@ import { useEffect, useMemo, useState } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { store } from '../store/automerge-store';
 import { Page, Section, Avatar } from '../ui/Page';
+import { PHOTO_FIELD } from '../model/photo';
 import { ConfirmDialog } from '../ui/Dialog';
 import { ReceivedCards } from '../ui/ReceivedCards';
 import { Icon } from '../ui/Icon';
@@ -115,18 +116,20 @@ export const NewsView: React.FC = () => {
               const isNew = entry.at > seenAt;
               const body = (
                 <>
-                  <Avatar name={name} />
+                  <Avatar name={name} photo={connection?.remoteCard?.photo} />
                   <span className="row-main">
                     <span className="row-title">
                       {text.sentence}
                       {isNew && <span className="visually-hidden"> (neu)</span>}
                     </span>
-                    <span className="row-sub">
-                      {entry.oldValue && <span className="was">{entry.oldValue}</span>}
-                      {entry.oldValue && entry.newValue && ' → '}
-                      {entry.newValue}
-                      {!entry.oldValue && !entry.newValue && getFieldLabel(entry.field)}
-                    </span>
+                    {entry.field !== PHOTO_FIELD && (
+                      <span className="row-sub">
+                        {entry.oldValue && <span className="was">{entry.oldValue}</span>}
+                        {entry.oldValue && entry.newValue && ' → '}
+                        {entry.newValue}
+                        {!entry.oldValue && !entry.newValue && getFieldLabel(entry.field)}
+                      </span>
+                    )}
                     <span className="row-sub">{formatDate(entry.at)}</span>
                   </span>
                   {isNew && (
@@ -165,7 +168,7 @@ export const NewsView: React.FC = () => {
               return (
                 <li className="row-split" key={connection.id}>
                   <a className="row" href={href('kontakt', connection.id)}>
-                    <Avatar name={name} />
+                    <Avatar name={name} photo={connection.remoteCard?.photo} />
                     <span className="row-main">
                       <span className="row-title">{name}</span>
                       <span className="row-sub">{birthdayText(inDays, date, turns)}</span>
@@ -192,7 +195,7 @@ export const NewsView: React.FC = () => {
               return (
                 <li key={connection.id}>
                   <a className="row" href={href('kontakt', connection.id)}>
-                    <Avatar name={name} />
+                    <Avatar name={name} photo={connection.remoteCard?.photo} />
                     <span className="row-main">
                       <span className="row-title">{name}</span>
                       <span className="row-sub">

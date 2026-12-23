@@ -46,7 +46,8 @@ export const Section: React.FC<{ title: string; children: React.ReactNode }> = (
   </section>
 );
 
-export const Avatar: React.FC<{ name: string; large?: boolean }> = ({ name, large }) => {
+export const Avatar: React.FC<{ name: string; photo?: string; large?: boolean }> = ({ name, photo, large }) => {
+  if (photo) return <img className={`avatar${large ? ' avatar-l' : ''}`} src={photo} alt="" />;
   return (
     <span className={`avatar tone-${toneOf(name)}${large ? ' avatar-l' : ''}`} aria-hidden="true">
       {initialsOf(name)}

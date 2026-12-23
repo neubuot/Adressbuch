@@ -8,6 +8,7 @@ import { store } from '../store/automerge-store';
 import { Page } from '../ui/Page';
 import { CardForm } from '../ui/CardForm';
 import { BusinessCard } from '../ui/BusinessCard';
+import { PhotoEditor } from '../ui/PhotoEditor';
 import { Icon } from '../ui/Icon';
 import { href } from '../router';
 import { TELL_REASON_KEY, channelsFor, describeOwnChange } from '../model/message';
@@ -120,6 +121,8 @@ export const MyCardView: React.FC = () => {
           </div>
         </div>
       )}
+
+      <PhotoEditor />
 
       <form className="section" onSubmit={save} noValidate>
         <CardForm values={values} onChange={change} />

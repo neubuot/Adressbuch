@@ -8,11 +8,11 @@ import { useState } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { store } from '../store/automerge-store';
 import { isOnline } from '../store/presence';
-import { Page, Section } from '../ui/Page';
+import { Avatar, Page, Section } from '../ui/Page';
 import { SharePicker } from '../ui/SharePicker';
 import { CardFacts } from '../ui/CardFacts';
 import { href, navigateLater } from '../router';
-import { contactName, endOfDayIso, formatDate, todayIso } from '../model/contact';
+import { contactName, displayNameOfCard, endOfDayIso, formatDate, todayIso } from '../model/contact';
 import { activeLimit, projectFields, type ShareLimit } from '../utils/policy';
 import { isCardField } from '../model/fields';
 
@@ -190,7 +190,14 @@ export const ShareView: React.FC<{ connectionId: string }> = ({ connectionId }) 
 
       <Section title={`So sieht ${name} deine Karte`}>
         {Object.keys(preview).length > 0 ? (
-          <CardFacts card={preview} plain />
+          <>
+            {preview.photo && (
+              <p className="share-preview">
+                <Avatar name={displayNameOfCard(appState.myCard)} photo={preview.photo} large />
+              </p>
+            )}
+            <CardFacts card={preview} plain />
+          </>
         ) : (
           <p className="muted">
             {fields.length === 0

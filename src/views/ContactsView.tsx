@@ -134,7 +134,7 @@ export const ContactsView: React.FC = () => {
     const subtitle = matchLabel ? `${matchLabel}: ${matchValue}` : contactSubtitle(connection);
     const body = (
       <>
-        <Avatar name={name} />
+        <Avatar name={name} photo={connection.remoteCard?.photo} />
         <span className="row-main">
           <span className="row-title">{name}</span>
           {subtitle && <span className="row-sub">{subtitle}</span>}
