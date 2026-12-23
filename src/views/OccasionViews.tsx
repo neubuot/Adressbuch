@@ -10,7 +10,7 @@ import { useAppContext } from '../context/AppContext';
 import { store } from '../store/automerge-store';
 import { Page, Section } from '../ui/Page';
 import { ConfirmDialog } from '../ui/Dialog';
-import { href, navigate } from '../router';
+import { href, navigateLater } from '../router';
 import { buildRequestLink } from '../config';
 import { createUuid } from '../store/migrate';
 import { contactName, contactSortKey, formatDate } from '../model/contact';
@@ -102,6 +102,7 @@ export const OccasionsView: React.FC = () => {
     event.preventDefault();
     const title = name.trim().slice(0, 80);
     if (!title || valid.length === 0) return;
+    const go = navigateLater();
     const id = createUuid();
     await store.addOccasion({
       id,
@@ -110,7 +111,7 @@ export const OccasionsView: React.FC = () => {
       entries: Object.fromEntries(valid.map((connectionId) => [connectionId, {}])),
     });
     notify('Anlass angelegt. Bitte jetzt die Kontakte um ihre Anschrift, bei denen sie fehlt.');
-    navigate('mehr', 'anlaesse', id);
+    go('mehr', 'anlaesse', id);
   };
 
   const showForm = adding || occasions.length === 0;
@@ -315,12 +316,13 @@ export const OccasionView: React.FC<{ occasionId: string }> = ({ occasionId }) =
   const removeOccasion = async () => {
     setConfirmDelete(false);
     setBusy('delete');
+    const go = navigateLater();
     try {
       const sync = getPubSync();
       if (sync) await sync.removeOccasion(occasionId);
       else await store.removeOccasion(occasionId);
       notify('Anlass gelöscht. Offene Links nehmen keine Antwort mehr an.');
-      navigate('mehr', 'anlaesse');
+      go('mehr', 'anlaesse');
     } catch {
       setBusy('');
       notify('Das Löschen hat gerade nicht geklappt. Prüfe die Verbindung und versuche es noch einmal.');

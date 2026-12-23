@@ -15,7 +15,7 @@ import { ConfirmDialog } from '../ui/Dialog';
 import { SharePicker } from '../ui/SharePicker';
 import { ShareLink } from '../ui/ShareLink';
 import { CardFacts } from '../ui/CardFacts';
-import { href, navigate } from '../router';
+import { href, navigate, navigateLater } from '../router';
 import { buildGroupLink, getBoxUrl } from '../config';
 import { describeShare, SHARE_PRESETS, DEFAULT_PRESET_ID } from '../model/fields';
 import { contactHint, displayNameOfCard } from '../model/contact';
@@ -50,12 +50,13 @@ export const GroupsView: React.FC = () => {
     event.preventDefault();
     const title = name.trim().slice(0, 80);
     if (!title || fields.length === 0) return;
+    const go = navigateLater();
     const secret = createSecret();
     const id = await groupIdOf(secret);
     await store.addGroup({ id, name: title, secret, fields, joinedAt: new Date().toISOString() });
     void getPubSync()?.sync();
     notify('Liste angelegt. Lade jetzt die anderen ein.');
-    navigate('mehr', 'listen', id);
+    go('mehr', 'listen', id);
   };
 
   const showForm = adding || groups.length === 0;
@@ -191,12 +192,13 @@ export const GroupView: React.FC<{ groupId: string }> = ({ groupId }) => {
   const leave = async () => {
     setConfirm(false);
     setBusy(true);
+    const go = navigateLater();
     try {
       const sync = getPubSync();
       if (!sync) throw new Error('Der Dienst ist nicht eingerichtet');
       await sync.leaveGroup(groupId);
       notify('Du hast die Liste verlassen. Dein Eintrag ist bei den anderen verschwunden.');
-      navigate('mehr', 'listen');
+      go('mehr', 'listen');
     } catch {
       setBusy(false);
       notify('Das Verlassen hat gerade nicht geklappt. Prüfe die Verbindung und versuche es noch einmal.');
@@ -355,10 +357,11 @@ export const GroupJoinView: React.FC<{ secret: string | undefined }> = ({ secret
   const join = async () => {
     if (state.status !== 'ok' || !isSecret(secret) || fields.length === 0) return;
     setBusy(true);
+    const go = navigateLater();
     await store.addGroup({ id: state.id, name: state.name, secret, fields, joinedAt: new Date().toISOString() });
     await getPubSync()?.sync();
     notify(`Du stehst jetzt in der Liste „${state.name}“.`);
-    navigate('mehr', 'listen', state.id);
+    go('mehr', 'listen', state.id);
   };
 
   const full = state.status === 'ok' && state.count >= MAX_GROUP_MEMBERS;

@@ -405,6 +405,34 @@ describe('Gemeinsame Listen', () => {
     expect(contacts()).toHaveLength(0);
   });
 
+  it('bricht der Abgleich mittendrin ab, geht ein Austritt nicht verloren', async () => {
+    const service = fakeService();
+    const { secret, id } = await createGroup();
+    const anna = await otherMember(service, secret, 'Anna');
+    const roster = await deriveSealedSlot(secret, 'gruppe|liste');
+    let broken = false;
+    const request: BoxRequest = async (body) => {
+      if (broken && body.put?.[roster.slot]) throw new Error('Verbindung abgebrochen');
+      return service.request(body);
+    };
+    await new PubSync(request, me).sync();
+    await anna.join();
+    await new PubSync(request, me).sync();
+    expect(Object.keys(store.getDoc().groups?.[id].members ?? {})).toEqual([anna.tag]);
+
+    // Annas Austritt ist schon abgeholt, da wird die Seite neu geladen
+    await anna.write(300, {}, 'aus');
+    broken = true;
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => undefined);
+    await new PubSync(request, me).sync();
+    expect(warn).toHaveBeenCalled();
+    warn.mockRestore();
+
+    broken = false;
+    await new PubSync(request, me).sync();
+    expect(Object.keys(store.getDoc().groups?.[id].members ?? {})).toEqual([]);
+  });
+
   it('verlassen: Der eigene Eintrag ist für die anderen weg', async () => {
     const service = fakeService();
     const { secret, id } = await createGroup();

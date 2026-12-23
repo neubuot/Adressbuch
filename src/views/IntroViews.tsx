@@ -13,7 +13,7 @@ import { store } from '../store/automerge-store';
 import { Page, Section, Avatar } from '../ui/Page';
 import { SharePicker } from '../ui/SharePicker';
 import { CardFacts } from '../ui/CardFacts';
-import { href, navigate } from '../router';
+import { href, navigateLater } from '../router';
 import { contactName, contactSortKey } from '../model/contact';
 import { projectFields } from '../utils/policy';
 import { SHARE_PRESETS } from '../model/fields';
@@ -142,15 +142,17 @@ export const IntroAcceptView: React.FC<{ fingerprint: string }> = ({ fingerprint
 
   const accept = async () => {
     setSaving(true);
+    const go = navigateLater();
     await store.acceptIntro(fingerprint, fields);
     notify(`Angenommen. Ihr werdet verbunden, sobald auch ${name} zugestimmt hat.`);
-    navigate('aktuelles');
+    go('aktuelles');
   };
 
   const decline = async () => {
+    const go = navigateLater();
     await store.dropIntro(fingerprint);
     notify(`Vorstellung abgelehnt. ${name} erfährt davon nichts.`);
-    navigate('aktuelles');
+    go('aktuelles');
   };
 
   return (

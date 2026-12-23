@@ -15,7 +15,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { store } from '../store/automerge-store';
 import { Page, Section } from '../ui/Page';
-import { href, navigate } from '../router';
+import { href, navigateLater } from '../router';
 import type { ImportedContact } from '../io/vcard';
 import { ImportFileError, readContactsFiles } from '../io/import-file';
 import { LINKEDIN_SOURCE_ID, LINKEDIN_SOURCE_NAME } from '../io/linkedin';
@@ -236,6 +236,7 @@ export const ImportView: React.FC = () => {
   const run = async () => {
     if (!contacts) return;
     setBusy(true);
+    const go = navigateLater();
     const dataOrigin = `Import aus ${ORIGIN_TEXT[origin].origin || fileName} am ${todayIso().split('-').reverse().join('.')}`;
     const result = await store.applyImport(
       { id: sourceId, kind: origin, name: sourceName },
@@ -261,7 +262,7 @@ export const ImportView: React.FC = () => {
         ? `${contacts.length} ${contacts.length === 1 ? 'Kontakt' : 'Kontakte'} übernommen.`
         : `Übernommen: ${parts.join(', ')}.`
     );
-    navigate();
+    go();
   };
 
   return (

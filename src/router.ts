@@ -28,6 +28,21 @@ export function navigate(...segments: string[]): void {
   window.location.hash = href(...segments).slice(1);
 }
 
+/**
+ * Für Ansichten, die erst speichern und dann weiterspringen: Die Rückgabe
+ * springt nur, wenn die Person inzwischen nicht selbst weitergegangen ist.
+ *
+ *   const go = navigateLater();
+ *   await speichern();
+ *   go('kontakt', id);
+ */
+export function navigateLater(): (...segments: string[]) => void {
+  const start = window.location.hash;
+  return (...segments) => {
+    if (window.location.hash === start) navigate(...segments);
+  };
+}
+
 export function replaceRoute(...segments: string[]): void {
   const url = new URL(window.location.href);
   url.hash = href(...segments).slice(1);

@@ -5,7 +5,7 @@ import { useAppContext } from '../context/AppContext';
 import { store } from '../store/automerge-store';
 import { Page } from '../ui/Page';
 import { CardForm } from '../ui/CardForm';
-import { href, navigate } from '../router';
+import { href, navigateLater } from '../router';
 import { contactHint, contactName, displayNameOfCard } from '../model/contact';
 import { planImport } from '../model/dedupe';
 import { MANUAL_SOURCE_ID, type RemoteCard } from '../types';
@@ -26,9 +26,10 @@ export const NewContactView: React.FC = () => {
     event.preventDefault();
     if (!title || saving) return;
     setSaving(true);
+    const go = navigateLater();
     const id = await store.createContact(values);
     notify(`${title} ist angelegt.`);
-    navigate('kontakt', id);
+    go('kontakt', id);
   };
 
   return (
