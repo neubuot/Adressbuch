@@ -9,7 +9,7 @@ import { store } from '../store/automerge-store';
 import { getPubSync } from '../pub/pub-sync';
 import { contactHint, contactName, displayNameOfCard, formatDateTime } from '../model/contact';
 import { MATCH_REASON_TEXT, planImport } from '../model/dedupe';
-import { navigate } from '../router';
+import { navigateLater } from '../router';
 import { REPLY_SOURCE_ID, type ReceivedCard } from '../types';
 import { Avatar } from './Page';
 
@@ -29,6 +29,7 @@ const ReceivedItem: React.FC<{ entry: ReceivedCard }> = ({ entry }) => {
 
   const accept = async (targetId?: string) => {
     setBusy(true);
+    const go = navigateLater();
     const id = await getPubSync()?.acceptReceived(entry.id, targetId);
     setBusy(false);
     if (!id) {
@@ -36,7 +37,7 @@ const ReceivedItem: React.FC<{ entry: ReceivedCard }> = ({ entry }) => {
       return;
     }
     notify(`${name} steht jetzt in deinen Kontakten.`);
-    navigate('kontakt', id);
+    go('kontakt', id);
   };
 
   const drop = async () => {

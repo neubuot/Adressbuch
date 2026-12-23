@@ -509,17 +509,17 @@ export class PubSync {
       if (!found) continue;
       const result = await openLinkCard(target, follow, found);
       if (result.status === 'missing' || result.status === 'invalid' || result.status === 'version') continue;
-      this.state[follow.id] = { ...(this.state[follow.id] ?? {}), v: result.v };
       if (result.status === 'gone') {
         await store.updateFollow(follow.id, { gone: true });
-        continue;
+      } else if (result.at >= (follow.at ?? 0)) {
+        await store.upsertSourceCards(
+          { id: LINK_SOURCE_ID, kind: 'link', name: LINK_SOURCE_NAME },
+          [{ externalId: follow.id, card: result.card }]
+        );
+        await store.updateFollow(follow.id, { at: result.at });
       }
-      if (result.at < (follow.at ?? 0)) continue;
-      await store.upsertSourceCards(
-        { id: LINK_SOURCE_ID, kind: 'link', name: LINK_SOURCE_NAME },
-        [{ externalId: follow.id, card: result.card }]
-      );
-      await store.updateFollow(follow.id, { at: result.at });
+      // Erst übernehmen, dann als gelesen merken
+      this.state[follow.id] = { ...(this.state[follow.id] ?? {}), v: result.v };
     }
   }
 
@@ -550,16 +550,19 @@ export class PubSync {
         : { put: {}, got: {} };
 
     const members: Record<string, GroupMember> = {};
+    // Als gelesen gilt ein Fach erst, wenn die Mitglieder gespeichert sind. Bricht der
+    // Abgleich vorher ab, holt der nächste Lauf dieselben Fächer noch einmal.
+    const seen = new Map<string, string | null>();
     for (const tag of candidates) {
       const memberTarget = slots.get(tag)!;
       const found = answer.got[memberTarget.slot];
       if (!found) {
         // Unverändert, sofern das Fach schon einmal gesehen wurde und nicht vollständig geprüft wird
         if (!full && this.state[memberTarget.slot]?.v !== undefined && cached[tag]) members[tag] = cached[tag];
-        else delete this.state[memberTarget.slot];
+        else seen.set(memberTarget.slot, null);
         continue;
       }
-      this.state[memberTarget.slot] = { v: found.v };
+      seen.set(memberTarget.slot, found.v);
       const opened = await openSigned(memberTarget, found.data);
       // Nur der Inhaber dieses Schlüssels darf in sein Fach schreiben
       if (!opened || opened.tag !== tag) {
@@ -597,11 +600,15 @@ export class PubSync {
     if (!same) {
       await this.request({ put: { [target.slot]: await sealShared(target, { t: 'liste', name, members: wanted }) } });
     }
-    this.state[target.slot] = { ...known, full: full ? now : known.full };
-
     if (roster?.name && roster.name !== group.name) await store.updateGroup(groupId, { name: roster.name });
     await store.setGroupMembers(groupId, members);
     if (group.adopt) await this.adoptMembers({ ...group, name }, members);
+
+    for (const [slot, v] of seen) {
+      if (v === null) delete this.state[slot];
+      else this.state[slot] = { v };
+    }
+    this.state[target.slot] = { ...known, full: full ? now : known.full };
   }
 
   private async adoptMembers(group: SharedGroup, members: Record<string, GroupMember>): Promise<void> {
@@ -658,9 +665,11 @@ export class PubSync {
       const target = targets.get(item.secret)!;
       const found = answer.got[target.slot];
       if (!found) continue;
-      this.state[target.slot] = { v: found.v };
       const opened = await openAnswer(target, this.keys, found.data);
-      if (!opened) continue;
+      if (!opened) {
+        this.state[target.slot] = { v: found.v };
+        continue;
+      }
       // Die Uhr des Gastes kann falsch gehen: nie in der Zukunft
       const at = Math.min(opened.n > 0 ? opened.n : now, now);
       await store.setOccasionAnswer(item.occasionId, item.connectionId, {
@@ -688,6 +697,8 @@ export class PubSync {
           this.state[result.slot] = { ...(this.state[result.slot] ?? {}), v: result.v };
         }
       }
+      // Erst jetzt als gelesen merken: Bricht das Verknüpfen ab, wird es beim nächsten Mal nachgeholt
+      this.state[target.slot] = { v: found.v };
     }
   }
 

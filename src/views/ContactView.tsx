@@ -11,7 +11,7 @@ import { Page, Section, Avatar } from '../ui/Page';
 import { CardFacts } from '../ui/CardFacts';
 import { CardForm } from '../ui/CardForm';
 import { ConfirmDialog } from '../ui/Dialog';
-import { href, navigate } from '../router';
+import { href, navigateLater } from '../router';
 import {
   contactName,
   contactState,
@@ -155,6 +155,7 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
 
   const remove = async () => {
     setDialog(null);
+    const go = navigateLater();
     if (!isLocal && isOnline(connectionId) && connection.allowedFields.length > 0) {
       // Solange die Verbindung noch steht: Angaben beim Kontakt zurückziehen
       await store.setShare(connectionId, []);
@@ -163,7 +164,7 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
     await deleteCustody(connectionId);
     await store.removeConnection(connectionId);
     notify(`${name} wurde entfernt.`);
-    navigate();
+    go();
   };
 
   const startEdit = () => {

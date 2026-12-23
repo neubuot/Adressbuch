@@ -11,7 +11,7 @@ import { isOnline } from '../store/presence';
 import { Page, Section } from '../ui/Page';
 import { SharePicker } from '../ui/SharePicker';
 import { CardFacts } from '../ui/CardFacts';
-import { href, navigate } from '../router';
+import { href, navigateLater } from '../router';
 import { contactName, endOfDayIso, formatDate, todayIso } from '../model/contact';
 import { activeLimit, projectFields, type ShareLimit } from '../utils/policy';
 import { isCardField } from '../model/fields';
@@ -77,6 +77,7 @@ export const ShareView: React.FC<{ connectionId: string }> = ({ connectionId }) 
       return;
     }
     setSaving(true);
+    const go = navigateLater();
     await store.setShare(connectionId, fields, limit);
     setSaving(false);
     const until = limit ? ` Die Freigabe endet am ${formatDate(limit.until)}.` : '';
@@ -85,7 +86,7 @@ export const ShareView: React.FC<{ connectionId: string }> = ({ connectionId }) 
         ? `Gespeichert. ${name} sieht die Änderung sofort.`
         : `Gespeichert. ${name} sieht die Änderung, sobald ihr beide die App geöffnet habt.`) + until
     );
-    navigate('kontakt', connectionId);
+    go('kontakt', connectionId);
   };
 
   const limited = duration !== 'none' && fields.length > 0;
