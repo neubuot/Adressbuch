@@ -14,6 +14,8 @@ import { Icon, type IconName } from '../ui/Icon';
 import { MANUAL_SOURCE_ID } from '../types';
 import { findDuplicates } from '../model/dedupe';
 import { getVersionInfo, versionLine } from '../version';
+import { listHandshakes } from '../handshake/book';
+import { getHandshakeSync } from '../handshake/sync';
 import { getMailbox, isMailboxEnabled, setMailboxEnabled } from '../box/mailbox';
 
 function counted(count: number, one: string, many: string): string {
@@ -32,13 +34,16 @@ export const MoreView: React.FC<{ showInstall?: boolean }> = ({ showInstall }) =
   const toggleMailbox = (enabled: boolean) => {
     setMailboxEnabled(enabled);
     setMailboxState(enabled);
-    if (enabled) void getMailbox()?.sync();
+    if (!enabled) return;
+    void getMailbox()?.sync();
+    void getHandshakeSync()?.sync();
   };
   const lastBackup = getLastBackupAt();
   const tagCount = Object.keys(appState.tags ?? {}).length;
   const linkCount = Object.keys(appState.links ?? {}).length;
   const groupCount = Object.keys(appState.groups ?? {}).length;
   const occasionCount = Object.keys(appState.occasions ?? {}).length;
+  const handshakeCount = listHandshakes(appState).length;
   const contactCount = Object.keys(appState.connections).length;
   const duplicateCount = useMemo(
     () => findDuplicates(appState.connections ?? {}, appState.notDuplicates).length,
@@ -49,7 +54,7 @@ export const MoreView: React.FC<{ showInstall?: boolean }> = ({ showInstall }) =
 
   const groups: Array<{ title: string; items: Array<{ icon: IconName; title: string; text: string; route: string }> }> = [
     {
-      title: 'Weitergeben und einsammeln',
+      title: 'Mit anderen',
       items: [
         {
           icon: 'link',
@@ -68,6 +73,12 @@ export const MoreView: React.FC<{ showInstall?: boolean }> = ({ showInstall }) =
           title: 'Postanschriften einsammeln',
           text: counted(occasionCount, 'Anlass', 'Anlässe') || 'Für Einladungen und Weihnachtspost, mit Etikettendruck',
           route: 'anlaesse',
+        },
+        {
+          icon: 'handshake',
+          title: 'Handschläge',
+          text: counted(handshakeCount, 'Handschlag', 'Handschläge') || 'Festhalten, was ihr ausgemacht habt',
+          route: 'handschlaege',
         },
       ],
     },

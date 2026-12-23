@@ -11,8 +11,11 @@
  *      zwischen, damit Änderungen auch ankommen, wenn nicht beide Geräte
  *      gleichzeitig online sind. Der Dienst kann den Inhalt nicht lesen.
  *      Einzelheiten in box.js.
+ *   4. Handschläge (Pfad /anchor): sammelt Prüfsummen von Belegen und
+ *      verankert einmal am Tag eine gemeinsame Prüfsumme in der Doichain.
+ *      Einzelheiten in anchor.js.
  *
- * Außer den Fächern des Postfachs wird nichts gespeichert.
+ * Außer den Fächern des Postfachs und diesen Prüfsummen wird nichts gespeichert.
  *
  * Umgebungsvariablen:
  *   PORT        Port (Standard 8080)
@@ -23,6 +26,12 @@
  *   BOX_RATE    Anfragen an das Postfach je Netzadresse und Minute (Standard 120)
  *   BOX_SLOTS   Fächer des Postfachs insgesamt (Standard 200000)
  *   BOX_MB      Umfang aller Fächer zusammen in MB (Standard 1024, im Arbeitsspeicher 96)
+ *   ANCHOR_DIR      Ordner für die Prüfsummen der Handschläge. Ohne Angabe liegen sie nur im
+ *                   Arbeitsspeicher, dann wird nichts verankert. "off" schaltet die Sammelstelle ab.
+ *   ANCHOR_API_KEY  Schlüssel der Stufe poe für die Doichain-API. Ohne ihn wird nur gesammelt.
+ *                   Er gehört in die Umgebung des Dienstes, nie in dieses Repository.
+ *   ANCHOR_API_URL  Doichain-API (Standard https://doi-api.sendlabs.de)
+ *   ANCHOR_HOUR     Stunde (UTC), in der täglich verankert wird (Standard 2)
  */
 
 import http from 'node:http';
@@ -32,6 +41,7 @@ import { fileURLToPath } from 'node:url';
 import { WebSocketServer } from 'ws';
 import { pipeline } from 'node:stream';
 import { createBox } from './box.js';
+import { createAnchor } from './anchor.js';
 import { clientAddress, createAllowance } from './address.js';
 
 const PORT = Number(process.env.PORT || 8080);
@@ -62,6 +72,19 @@ const box =
           ...(BOX_MB ? { maxTotalBytes: BOX_MB * 1024 * 1024 } : {}),
         },
       });
+
+const ANCHOR_DIR = process.env.ANCHOR_DIR || '';
+const ANCHOR_HOUR = Number.parseInt(process.env.ANCHOR_HOUR || '', 10);
+const anchor =
+  ANCHOR_DIR === 'off'
+    ? null
+    : createAnchor({
+        dir: ANCHOR_DIR ? path.resolve(ANCHOR_DIR) : '',
+        apiKey: process.env.ANCHOR_API_KEY || '',
+        ...(process.env.ANCHOR_API_URL ? { apiUrl: process.env.ANCHOR_API_URL } : {}),
+        ...(ANCHOR_HOUR >= 0 && ANCHOR_HOUR <= 23 ? { hour: ANCHOR_HOUR } : {}),
+      });
+anchor?.start();
 
 const MAX_MESSAGE_BYTES = 32 * 1024;
 /** So viel darf bei einem langsamen Empfänger höchstens warten */
@@ -154,21 +177,16 @@ function serveStatic(req, res) {
   pipeline(fs.createReadStream(filePath), res, () => {});
 }
 
-const server = http.createServer((req, res) => {
-  if (!box) {
+const server = http.createServer(async (req, res) => {
+  try {
+    if (await box?.handle(req, res)) return;
+    if (await anchor?.handle(req, res)) return;
     serveStatic(req, res);
-    return;
+  } catch (error) {
+    console.error('Fehler bei einer Anfrage', error);
+    if (!res.headersSent) res.writeHead(500);
+    res.end();
   }
-  box
-    .handle(req, res)
-    .then((handled) => {
-      if (!handled) serveStatic(req, res);
-    })
-    .catch((error) => {
-      console.error('Postfach: Fehler', error);
-      if (!res.headersSent) res.writeHead(500);
-      res.end();
-    });
 });
 
 // --- Vermittlung ---
@@ -388,5 +406,5 @@ wss.on('close', () => clearInterval(heartbeat));
 server.listen(PORT, HOST, () => {
   const serving = STATIC_DIR && fs.existsSync(STATIC_DIR) ? `, App aus ${STATIC_DIR}` : '';
   const boxInfo = !box ? ', Postfach aus' : box.persistent ? `, Postfach in ${path.resolve(BOX_DIR)}` : ', Postfach im Arbeitsspeicher';
-  console.log(`Vermittlungsdienst läuft auf ${HOST || 'allen Adressen'}, Port ${PORT}${serving}${boxInfo}`);
+  console.log(`Vermittlungsdienst läuft auf ${HOST || 'allen Adressen'}, Port ${PORT}${serving}${boxInfo}${anchor ? `, ${anchor.describe()}` : ''}`);
 });

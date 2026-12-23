@@ -137,7 +137,7 @@ class FileStore {
   }
 }
 
-function readBody(req, maxBytes) {
+export function readBody(req, maxBytes) {
   return new Promise((resolve, reject) => {
     const chunks = [];
     let size = 0;

@@ -9,6 +9,8 @@ import { Page, Section, Avatar } from '../ui/Page';
 import { PHOTO_FIELD } from '../model/photo';
 import { ConfirmDialog } from '../ui/Dialog';
 import { ReceivedCards } from '../ui/ReceivedCards';
+import { HandshakeList } from '../ui/HandshakeList';
+import { waitingForMe } from '../handshake/book';
 import { Icon } from '../ui/Icon';
 import { href } from '../router';
 import { contactName, formatDate, longNoContact, upcomingBirthdays } from '../model/contact';
@@ -45,8 +47,9 @@ export const NewsView: React.FC = () => {
   );
 
   const received = Object.keys(appState.received ?? {}).length;
+  const handshakes = waitingForMe(appState);
   const nothing =
-    received === 0 && birthdays.length === 0 && quiet.length === 0 && changes.length === 0 && intros.length === 0;
+    received === 0 && handshakes.length === 0 && birthdays.length === 0 && quiet.length === 0 && changes.length === 0 && intros.length === 0;
 
   const dropIntro = async (fingerprint: string, name: string, accepted: boolean) => {
     await store.dropIntro(fingerprint);
@@ -65,6 +68,12 @@ export const NewsView: React.FC = () => {
       {received > 0 && (
         <Section title={received === 1 ? 'Neue Karte' : `${received} neue Karten`}>
           <ReceivedCards />
+        </Section>
+      )}
+
+      {handshakes.length > 0 && (
+        <Section title="Vorgeschlagene Handschläge">
+          <HandshakeList handshakes={handshakes} connections={appState.connections} withName />
         </Section>
       )}
 

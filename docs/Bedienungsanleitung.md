@@ -1,6 +1,6 @@
 # Bedienungsanleitung P2P Adressbuch
 
-Stand: App-Version 0.11.0 (Dezember 2026)
+Stand: App-Version 0.12.0 (Dezember 2026)
 
 Das P2P Adressbuch ist ein Adressbuch, das sich selbst aktuell hält. Jeder pflegt nur seine
 eigene Kontaktkarte und legt für jeden Kontakt fest, was dieser davon sehen darf. Ändert
@@ -24,14 +24,15 @@ eigenen Geräten. Die Daten gehen direkt von Gerät zu Gerät.
 11. [Gemeinsame Listen](#11-gemeinsame-listen)
 12. [Postanschriften einsammeln](#12-postanschriften-einsammeln)
 13. [Adressetiketten drucken](#13-adressetiketten-drucken)
-14. [Vorhandene Kontakte übernehmen und exportieren](#14-vorhandene-kontakte-übernehmen-und-exportieren)
-15. [Mehrere eigene Geräte](#15-mehrere-eigene-geräte)
-16. [Daten sichern und wiederherstellen](#16-daten-sichern-und-wiederherstellen)
-17. [Wiederherstellung über Vertraute](#17-wiederherstellung-über-vertraute)
-18. [Einstellungen](#18-einstellungen)
-19. [Wenn etwas nicht klappt](#19-wenn-etwas-nicht-klappt)
-20. [Was mit deinen Daten geschieht](#20-was-mit-deinen-daten-geschieht)
-21. [Häufige Fragen](#21-häufige-fragen)
+14. [Handschlag: festhalten, was ausgemacht ist](#14-handschlag-festhalten-was-ausgemacht-ist)
+15. [Vorhandene Kontakte übernehmen und exportieren](#15-vorhandene-kontakte-übernehmen-und-exportieren)
+16. [Mehrere eigene Geräte](#16-mehrere-eigene-geräte)
+17. [Daten sichern und wiederherstellen](#17-daten-sichern-und-wiederherstellen)
+18. [Wiederherstellung über Vertraute](#18-wiederherstellung-über-vertraute)
+19. [Einstellungen](#19-einstellungen)
+20. [Wenn etwas nicht klappt](#20-wenn-etwas-nicht-klappt)
+21. [Was mit deinen Daten geschieht](#21-was-mit-deinen-daten-geschieht)
+22. [Häufige Fragen](#22-häufige-fragen)
 
 ---
 
@@ -60,11 +61,11 @@ Hast du schon ein Adressbuch, tippe beim ersten Start auf **Ich habe schon ein A
 Dort gibt es drei Wege:
 
 - **Ich möchte eine Sicherung wiederherstellen** (siehe
-  [Abschnitt 16](#16-daten-sichern-und-wiederherstellen))
+  [Abschnitt 17](#17-daten-sichern-und-wiederherstellen))
 - **Ich nutze die App schon auf einem anderen Gerät und möchte dieses Gerät koppeln** (siehe
-  [Abschnitt 15](#15-mehrere-eigene-geräte))
+  [Abschnitt 16](#16-mehrere-eigene-geräte))
 - **Ich habe Vertraute festgelegt und möchte mein Adressbuch über sie zurückholen** (siehe
-  [Abschnitt 17](#17-wiederherstellung-über-vertraute))
+  [Abschnitt 18](#18-wiederherstellung-über-vertraute))
 
 ### Als App installieren (empfohlen)
 
@@ -79,7 +80,7 @@ funktioniert auch ohne Internet.
   Installationssymbol rechts in der Adresszeile verwenden.
 
 > **Wichtig:** Dein Adressbuch liegt nur auf diesem Gerät. Lege gleich am Anfang eine
-> Sicherung an ([Abschnitt 16](#16-daten-sichern-und-wiederherstellen)).
+> Sicherung an ([Abschnitt 17](#17-daten-sichern-und-wiederherstellen)).
 
 ---
 
@@ -266,6 +267,8 @@ Unter **Aktuelles** siehst du auf einen Blick:
 - **Geburtstage in den nächsten 30 Tagen:** Am Tag selbst steht **Gratulieren** daneben. Die App
   schlägt einen Text vor, den du ändern und per WhatsApp, SMS oder E-Mail senden kannst.
 - **Lange nicht gesprochen:** Kontakte, bei denen „Zuletzt gesprochen am“ weit zurückliegt.
+- **Vorgeschlagene Handschläge:** wenn jemand etwas mit dir festhalten möchte
+  ([Abschnitt 14](#14-handschlag-festhalten-was-ausgemacht-ist)).
 - **Vorstellungen:** wenn dich jemand einem anderen Kontakt vorstellen möchte
   ([Abschnitt 9](#9-kontakte-einander-vorstellen)).
 
@@ -406,7 +409,52 @@ ins Ausland geht.
 
 ---
 
-## 14. Vorhandene Kontakte übernehmen und exportieren
+## 14. Handschlag: festhalten, was ausgemacht ist
+
+Du hütest den Hund der Nachbarn, verleihst dein Rad oder teilst dir mit jemandem eine
+Anschaffung? Haltet es mit einem Handschlag fest. Ihr stimmt beide demselben Text zu, und keiner
+kann ihn danach ändern.
+
+### Einen Handschlag vorschlagen
+
+1. Öffne einen verbundenen Kontakt und tippe auf **Handschlag vorschlagen**.
+2. Schreib auf, was ihr ausgemacht habt, und nimm bei Bedarf ein Foto dazu. Die App verkleinert
+   es. Der Aufnahmeort und andere Zusatzangaben fallen dabei weg.
+3. Tippe auf **Vorschlagen**.
+
+Solange die andere Person nicht geantwortet hat, kannst du den Vorschlag **zurückziehen**.
+Beide Seiten brauchen die App ab Version 0.12.
+
+### Zustimmen oder ablehnen
+
+Vorschläge an dich stehen unter **Aktuelles** und beim Kontakt. Lies den Text genau und sieh dir
+das Foto an. Mit **Einverstanden** gilt der Handschlag, zurücknehmen lässt er sich nicht. Soll etwas
+anders lauten, lehne ab und schlag es selbst neu vor.
+
+### Der Nachweis
+
+Einmal am Tag wandern alle neuen Handschläge gemeinsam in die Doichain, eine öffentliche
+Blockchain. Dort steht nur eine Prüfsumme, aus der sich nichts ablesen lässt. Danach zeigt der
+Handschlag, seit wann er nachweisbar ist. Du musst dafür nichts tun und nichts bezahlen. Steht dort, dass der
+Nachweis noch nicht eingeschaltet ist, gelten eure Unterschriften trotzdem.
+
+### Den Beleg speichern und prüfen
+
+Mit **Beleg speichern** bekommst du eine Datei mit Text, Foto, Namen, Unterschriften und Nachweis.
+Wer sie hat, kann sie unter **Mehr → Handschläge → Beleg prüfen** ansehen, auch ohne eigenes
+Adressbuch. Die Datei bleibt dabei auf dem Gerät.
+
+- Der Beleg zeigt, dass beide demselben Text zugestimmt haben und spätestens wann.
+- Er zeigt nicht, ob der Inhalt stimmt. Die Namen haben beide selbst angegeben.
+- Schreibt das Gesetz eine Form vor, etwa die Schriftform oder einen Notar, reicht ein
+  Handschlag nicht.
+
+Entfernst du den Kontakt, bleiben abgemachte Handschläge unter **Mehr → Handschläge** erhalten.
+Offene Vorschläge verfallen.
+
+---
+
+## 15. Vorhandene Kontakte übernehmen und exportieren
 
 ### Übernehmen
 
@@ -440,7 +488,7 @@ Kontaktdatei (vCard) oder JSON, auf Wunsch nur bestimmte Tags.
 
 ---
 
-## 15. Mehrere eigene Geräte
+## 16. Mehrere eigene Geräte
 
 Dasselbe Adressbuch auf Handy und Rechner:
 
@@ -458,7 +506,7 @@ nach.
 
 ---
 
-## 16. Daten sichern und wiederherstellen
+## 17. Daten sichern und wiederherstellen
 
 **Dein Adressbuch liegt nur auf deinen eigenen Geräten.** Geht das einzige Gerät verloren
 oder löschst du die Browserdaten, ist es weg. Deshalb:
@@ -478,7 +526,7 @@ auswählen, Passwort eingeben. Deine Kontakte verbinden sich danach von selbst w
 
 ---
 
-## 17. Wiederherstellung über Vertraute
+## 18. Wiederherstellung über Vertraute
 
 Zusätzlich zur Sicherungsdatei kannst du Menschen, denen du vertraust, zu deiner Absicherung
 machen: **Mehr → Wiederherstellung über Vertraute**. Du wählst zwei bis sieben verbundene
@@ -501,7 +549,7 @@ die richtige Person danach fragt. Ruf an oder sprich persönlich mit ihr.
 
 ---
 
-## 18. Einstellungen
+## 19. Einstellungen
 
 Unter **Mehr** findest du außerdem:
 
@@ -514,7 +562,7 @@ Unter **Mehr** findest du außerdem:
 
 ---
 
-## 19. Wenn etwas nicht klappt
+## 20. Wenn etwas nicht klappt
 
 ### Ein Kontakt lässt sich nicht verbinden
 
@@ -547,7 +595,7 @@ https://github.com/neubuot/Adressbuch/issues entgegen.
 
 ---
 
-## 20. Was mit deinen Daten geschieht
+## 21. Was mit deinen Daten geschieht
 
 - **Deine Daten liegen nur auf deinen eigenen Geräten.** Es gibt keinen zentralen Speicher
   und kein Konto.
@@ -555,12 +603,13 @@ https://github.com/neubuot/Adressbuch/issues entgegen.
 - Deine Notizen, Tags und „Zuletzt gesprochen am“ gehen nie an andere.
 - Der Server vermittelt nur den Verbindungsaufbau. Im **Postfach** liegen Änderungen
   verschlüsselt, der Server kann sie nicht lesen.
+- Von einem Handschlag sieht der Server nur eine Prüfsumme. Sie verrät nichts über den Inhalt.
 - Bei Links (Karte, Listen, Anschriften) gilt: Wer den Link hat, kann ihn öffnen. Gib ihn
   nur an die Menschen, für die er gedacht ist.
 
 ---
 
-## 21. Häufige Fragen
+## 22. Häufige Fragen
 
 **Brauche ich ein Konto oder ein Passwort?**
 Nein. Ein Passwort brauchst du nur für die Sicherungsdatei.

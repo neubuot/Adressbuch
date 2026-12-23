@@ -10,6 +10,7 @@ import { ContactView } from './views/ContactView';
 import { MyCardView } from './views/MyCardView';
 import { MoreView } from './views/MoreView';
 import { NewsView } from './views/NewsView';
+import { waitingForMe } from './handshake/book';
 import { countUnseen, getActivitySeenAt } from './model/activity';
 import { OnboardingView } from './views/OnboardingView';
 import { LegalLinks } from './ui/LegalLinks';
@@ -52,6 +53,10 @@ const ShowCardView = lazy(() => import('./views/ShowCardView').then((m) => ({ de
 const NewContactView = lazy(() => import('./views/NewContactView').then((m) => ({ default: m.NewContactView })));
 const GreetView = lazy(() => import('./views/MessageViews').then((m) => ({ default: m.GreetView })));
 const TellView = lazy(() => import('./views/MessageViews').then((m) => ({ default: m.TellView })));
+const HandshakeNewView = lazy(() => import('./views/HandshakeViews').then((m) => ({ default: m.HandshakeNewView })));
+const HandshakeView = lazy(() => import('./views/HandshakeViews').then((m) => ({ default: m.HandshakeView })));
+const HandshakesView = lazy(() => import('./views/HandshakeViews').then((m) => ({ default: m.HandshakesView })));
+const CheckView = lazy(() => import('./views/CheckView').then((m) => ({ default: m.CheckView })));
 const NetCheckView = lazy(() => import('./views/NetCheckView').then((m) => ({ default: m.NetCheckView })));
 
 function buildAppTitle(firstName: string | undefined, lastName: string | undefined): string {
@@ -86,6 +91,7 @@ function renderView(route: string[]): React.ReactNode {
     case 'kontakt':
       if (!second) return <ContactsView />;
       if (third === 'vorstellen') return <IntroduceView key={second} connectionId={second} />;
+      if (third === 'handschlag') return <HandshakeNewView key={second} connectionId={second} />;
       if (third === 'helfen') return <HelpRecoverView key={second} connectionId={second} />;
       return third === 'freigabe' ? (
         <ShareView key={second} connectionId={second} />
@@ -99,6 +105,8 @@ function renderView(route: string[]): React.ReactNode {
       return <NewsView />;
     case 'vorstellung':
       return second ? <IntroAcceptView key={second} fingerprint={second} /> : <NewsView />;
+    case 'handschlag':
+      return second ? <HandshakeView key={second} handshakeId={second} /> : <HandshakesView />;
     case 'karte':
       return <MyCardView />;
     case 'zeigen':
@@ -125,6 +133,7 @@ function renderView(route: string[]): React.ReactNode {
       if (second === 'verbindung') return <NetCheckView />;
       if (second === 'vertraute') return <TrustView />;
       if (second === 'geraete') return <DevicesView />;
+      if (second === 'handschlaege') return <HandshakesView />;
       if (second === 'links') return <LinksView />;
       if (second === 'anlaesse') return third ? <OccasionView key={third} occasionId={third} /> : <OccasionsView />;
       if (second === 'listen') return third ? <GroupView key={third} groupId={third} /> : <GroupsView />;
@@ -217,6 +226,19 @@ function AppContent() {
     );
   }
 
+  if (route[0] === 'pruefen') {
+    // Einen Beleg prüfen: für alle, auch ohne eigenes Adressbuch
+    const hasBook = !!(appState.myCard.firstName || appState.myCard.lastName);
+    return (
+      <main className="shell-main" id="inhalt">
+        <Suspense fallback={<p className="muted">Wird geladen …</p>}>
+          <CheckView back={hasBook ? { href: href('mehr', 'handschlaege'), label: 'Handschläge' } : { href: href(), label: 'Zur App' }} />
+        </Suspense>
+        <LegalLinks />
+      </main>
+    );
+  }
+
   // Erster Start: nur nach dem Namen fragen. Die Wiederherstellung einer
   // Sicherung bleibt ohne diesen Schritt erreichbar.
   const isEmpty =
@@ -282,7 +304,11 @@ function AppContent() {
   const current = navOf(route);
   const openIntros = Object.values(appState.introsIn ?? {}).filter((intro) => intro.status === 'pending').length;
   const receivedCards = Object.keys(appState.received ?? {}).length;
-  const unseen = (current === 'aktuelles' ? 0 : countUnseen(appState.activity, seenAt)) + openIntros + receivedCards;
+  const unseen =
+    (current === 'aktuelles' ? 0 : countUnseen(appState.activity, seenAt)) +
+    openIntros +
+    receivedCards +
+    waitingForMe(appState).length;
 
   return (
     <div className="shell">

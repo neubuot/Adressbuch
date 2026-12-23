@@ -7,22 +7,9 @@ import { useEffect, useRef, useState } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { store } from '../store/automerge-store';
 import { displayNameOfCard } from '../model/contact';
-import { MAX_ZOOM, PHOTO_FIELD, clampCrop, cropSide, renderPhoto, type Crop } from '../model/photo';
+import { MAX_ZOOM, PHOTO_FIELD, clampCrop, cropSide, loadImage, renderPhoto, type Crop } from '../model/photo';
 import { Avatar } from './Page';
 import { Icon } from './Icon';
-
-function loadImage(file: File): Promise<HTMLImageElement> {
-  const url = URL.createObjectURL(file);
-  return new Promise((resolve, reject) => {
-    const image = new Image();
-    image.onload = () => (image.naturalWidth > 0 && image.naturalHeight > 0 ? resolve(image) : reject(new Error('leer')));
-    image.onerror = () => reject(new Error('nicht lesbar'));
-    image.src = url;
-  }).catch((error) => {
-    URL.revokeObjectURL(url);
-    throw error;
-  }) as Promise<HTMLImageElement>;
-}
 
 interface CropDialogProps {
   image: HTMLImageElement;

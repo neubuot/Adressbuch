@@ -237,6 +237,22 @@ function settleMerge(before: BeforeMerge, merged: Automerge.Doc<AppState>): Auto
   });
 }
 
+/**
+ * Legt die Liste der Handschläge an. Jedes Gerät tut das mit genau derselben
+ * Änderung. Legten zwei eigene Geräte sie unabhängig voneinander an, setzte
+ * sich beim Abgleich sonst nur eine Liste durch, und Belege gingen verloren.
+ */
+function withHandshakes(doc: Automerge.Doc<AppState>): Automerge.Doc<AppState> {
+  if (doc.handshakes) return doc;
+  const start = Automerge.init<Pick<AppState, 'handshakes'>>({ actor: '68616e647363686c6167' });
+  const change = Automerge.getLastLocalChange(
+    Automerge.change(start, { time: 0, message: 'Liste der Handschläge' }, (draft) => {
+      draft.handshakes = {};
+    })
+  );
+  return change ? Automerge.applyChanges(doc, [change])[0] : doc;
+}
+
 /** Ein verbundener Kontakt, der auf diesem Gerät ausdrücklich entfernt wurde */
 export interface RemovedContact {
   id: string;
@@ -278,7 +294,7 @@ export class AutomergeStore {
       activity: [],
       knownPeers: [],
     };
-    return Automerge.from(initialState as unknown as Record<string, unknown>) as Automerge.Doc<AppState>;
+    return withHandshakes(Automerge.from(initialState as unknown as Record<string, unknown>) as Automerge.Doc<AppState>);
   }
 
   /**
@@ -373,7 +389,7 @@ export class AutomergeStore {
       });
     }
 
-    this.doc = doc;
+    this.doc = withHandshakes(doc);
   }
 
   getBlock(): StoreBlock {
@@ -1237,6 +1253,10 @@ export class AutomergeStore {
       }
       for (const [introId, intro] of Object.entries(doc.introsOut ?? {})) {
         if (gone.has(intro.aId) || gone.has(intro.bId)) delete doc.introsOut![introId];
+      }
+      // Was beide zugesagt haben, bleibt als Beleg erhalten
+      for (const [handshakeId, handshake] of Object.entries(doc.handshakes ?? {})) {
+        if (gone.has(handshake.connectionId) && !handshake.accept) delete doc.handshakes![handshakeId];
       }
       if (doc.activity) {
         for (let i = doc.activity.length - 1; i >= 0; i--) {

@@ -6,4 +6,5 @@
 export function forgetBoxState(): void {
   localStorage.removeItem('adressbuch.postfach');
   localStorage.removeItem('adressbuch.fach');
+  localStorage.removeItem('adressbuch.handschlag');
 }
