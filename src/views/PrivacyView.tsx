@@ -21,7 +21,7 @@ export const PrivacyView: React.FC<{ back: { href: string; label: string } }> = 
         <ul>
           <li>Dein Adressbuch liegt auf deinem Gerät. Ein Konto gibt es nicht.</li>
           <li>Inhalte, die über unseren Server gehen, hat dein Gerät vorher verschlüsselt. Wir können sie nicht lesen.</li>
-          <li>Bestätigst du einen Handschlag, erhalten wir eine Prüfsumme davon, aber weder Inhalt noch Namen. Ein Nachweis in einer öffentlichen Blockchain ist vorgesehen, aber noch nicht eingeschaltet.</li>
+          <li>Bestätigst du einen Handschlag, erhalten wir eine Prüfsumme davon, aber weder Inhalt noch Namen. Einmal am Tag schreiben wir eine gemeinsame Prüfsumme aller neuen Handschläge in eine öffentliche Blockchain. Dort lässt sie sich nicht mehr löschen.</li>
           <li>Die App enthält keine Werbung, keine Statistik und keine Cookies.</li>
           <li>Unser Server sieht wie jeder Webserver deine IP-Adresse und den Zeitpunkt des Zugriffs.</li>
           <li>Beim direkten Verbinden mit einem Kontakt erfährt ein Hilfsserver von Google deine IP-Adresse.</li>
@@ -77,7 +77,6 @@ export const PrivacyView: React.FC<{ back: { href: string; label: string } }> = 
       <div className="stack small prose">
         <p>Schlägst du einem Kontakt einen Handschlag vor, erhält er Text, Foto, eure beiden Namen und Schlüssel. Sie gehen direkt an sein Gerät oder warten verschlüsselt in einem Fach nach Abschnitt 5. Wir können sie nicht lesen.</p>
         <p>Habt ihr beide zugestimmt, reichen eure Geräte eine Prüfsumme bei uns ein. Sie besteht aus 64 Zeichen, aus denen sich weder Inhalt noch Namen ablesen lassen. Wir sehen dabei auch die IP-Adresse. Beide Geräte reichen dieselbe Prüfsumme ein. Daraus ließe sich theoretisch schließen, dass sie zusammengehören. Wir werten das nicht aus und speichern die IP-Adresse nicht zur Prüfsumme.</p>
-        <p><strong>Der Nachweis auf der Doichain ist derzeit noch nicht eingeschaltet.</strong> Bis dahin liegen eingereichte Prüfsummen nur im Arbeitsspeicher und verschwinden bei jedem Neustart des Dienstes. Der folgende Absatz gilt erst nach dem Einschalten.</p>
         <p>Einmal am Tag fassen wir alle neuen Prüfsummen zu einer einzigen zusammen und schreiben nur diese in die Doichain. Das ist eine öffentliche Blockchain, aus der sich nichts mehr löschen lässt. Von einem einzelnen Handschlag steht dort nichts. Die eingereichten Prüfsummen löschen wir nach etwa 400 Tagen.</p>
         <p>Prüfst du einen Beleg, bleibt die Datei auf deinem Gerät. Dein Browser fragt nur die zusammengefasste Prüfsumme bei verifile.it ab, einem öffentlichen Zugang zur Doichain. Dieser Server erfährt dabei deine IP-Adresse.</p>
         <p>Rechtsgrundlage ist die Bereitstellung der Funktion, die du nutzen möchtest (Art. 6 Abs. 1 lit. b DSGVO). Betrifft ein Handschlag andere Menschen, stützen wir uns auf unser berechtigtes Interesse, die App bereitzustellen (Art. 6 Abs. 1 lit. f DSGVO).</p>

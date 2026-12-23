@@ -19,6 +19,14 @@ async function nextDeposit(page: Page) {
   expect((await request.response())?.ok()).toBe(true);
 }
 
+/**
+ * Lässt eine Ablage auslaufen, die noch vom Verbinden stammt. Die App sammelt
+ * Änderungen 1,5 Sekunden lang. Fiele die nächste Änderung in diese Zeit,
+ * ginge der neue Stand schon während des Speicherns hinaus und
+ * `nextDeposit` wartete vergeblich.
+ */
+const settleDeposit = (page: Page) => page.waitForTimeout(2500);
+
 test('Änderung kommt über das Postfach an, ohne dass beide gleichzeitig online sind', async ({ browser }) => {
   const otto = await openApp(browser);
   const anna = await openApp(browser);
@@ -38,6 +46,7 @@ test('Änderung kommt über das Postfach an, ohne dass beide gleichzeitig online
   await expect(otto.page.getByRole('link', { name: /Anna Muster/ })).toContainText('Gerade offline', { timeout: 30000 });
 
   // Otto ändert seine Nummer, während Anna nicht da ist, und geht dann selbst
+  await settleDeposit(otto.page);
   await fillCard(otto.page, { phoneMobile: '+49 160 2222222' });
   await nextDeposit(otto.page);
   await otto.context.close();
@@ -103,6 +112,7 @@ test('Postfach ausgeschaltet: nichts wird abgelegt, nichts abgeholt', async ({ b
   await anna.page.getByLabel(/Postfach nutzen/).uncheck();
   await anna.page.close();
 
+  await settleDeposit(otto.page);
   await fillCard(otto.page, { phoneMobile: '+49 160 2222222' });
   await nextDeposit(otto.page);
   await otto.context.close();
