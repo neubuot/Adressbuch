@@ -108,7 +108,8 @@ describe('Handschlag: Beweisformat', () => {
     const hashes = await Promise.all(Array.from({ length: 17 }, (_, index) => sha256Hash(`beleg ${index}`)));
     for (let count = 1; count <= hashes.length; count++) {
       const { root, paths } = buildTree(hashes.slice(0, count));
-      for (const hash of hashes.slice(0, count)) expect(await rootOf(hash, paths.get(hash)!)).toBe(root);
+      const roots = await Promise.all(hashes.slice(0, count).map((hash) => rootOf(hash, paths.get(hash)!)));
+      expect(roots).toEqual(Array(count).fill(root));
     }
   });
 });
