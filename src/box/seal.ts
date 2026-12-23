@@ -44,9 +44,9 @@ export function importBoxPrivateKey(privateKeyBase64: string): Promise<CryptoKey
   return crypto.subtle.importKey('pkcs8', base64ToArrayBuffer(privateKeyBase64), ECDH, false, ['deriveBits']);
 }
 
-async function deriveChannel(secret: CryptoKey, fromPubKey: string, toPubKey: string): Promise<BoxChannel> {
+async function deriveChannel(secret: CryptoKey, purpose: string, fromPubKey: string, toPubKey: string): Promise<BoxChannel> {
   const encoder = new TextEncoder();
-  const label = `p2p-adressbuch|postfach|v1|${fromPubKey}>${toPubKey}`;
+  const label = `p2p-adressbuch|${purpose}|v1|${fromPubKey}>${toPubKey}`;
   const salt = new Uint8Array(32);
   const key = await crypto.subtle.deriveKey(
     { name: 'HKDF', hash: 'SHA-256', salt, info: encoder.encode(`${label}|schluessel`) },
@@ -64,19 +64,21 @@ async function deriveChannel(secret: CryptoKey, fromPubKey: string, toPubKey: st
 }
 
 /**
- * Berechnet die beiden Fächer (hin und zurück) für einen Kontakt.
+ * Berechnet die beiden Fächer (hin und zurück) für einen Kontakt. Jeder Zweck
+ * (Karte, Handschlag, …) hat eigene Fächer mit eigenen Schlüsseln.
  */
 export async function deriveChannels(
   privateKey: CryptoKey,
   localPubKey: string,
-  peerPubKey: string
+  peerPubKey: string,
+  purpose = 'postfach'
 ): Promise<BoxChannels> {
   const peerKey = await crypto.subtle.importKey('spki', base64ToArrayBuffer(peerPubKey), ECDH, false, []);
   const bits = await crypto.subtle.deriveBits({ name: 'ECDH', public: peerKey }, privateKey, 256);
   const secret = await crypto.subtle.importKey('raw', bits, 'HKDF', false, ['deriveBits', 'deriveKey']);
   return {
-    outbound: await deriveChannel(secret, localPubKey, peerPubKey),
-    inbound: await deriveChannel(secret, peerPubKey, localPubKey),
+    outbound: await deriveChannel(secret, purpose, localPubKey, peerPubKey),
+    inbound: await deriveChannel(secret, purpose, peerPubKey, localPubKey),
   };
 }
 

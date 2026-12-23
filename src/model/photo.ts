@@ -35,18 +35,37 @@ function jpegSize(bytes: string): { width: number; height: number } | null {
   return null;
 }
 
-/** true für ein Bild, das die App anzeigen und speichern darf */
-export function isPhoto(value: unknown): value is string {
-  if (typeof value !== 'string' || value.length > MAX_PHOTO_CHARS || !value.startsWith(PREFIX)) return false;
+/** true für ein JPEG als Text, das weder zu groß noch etwas anderes ist */
+export function isJpeg(value: unknown, maxChars: number, maxEdge: number): value is string {
+  if (typeof value !== 'string' || value.length > maxChars || !value.startsWith(PREFIX)) return false;
   const data = value.slice(PREFIX.length);
   if (!/^[A-Za-z0-9+/]+={0,2}$/.test(data) || data.length % 4 !== 0) return false;
   const size = jpegSize(atob(data));
-  return !!size && size.width > 0 && size.height > 0 && size.width <= MAX_EDGE && size.height <= MAX_EDGE;
+  return !!size && size.width > 0 && size.height > 0 && size.width <= maxEdge && size.height <= maxEdge;
+}
+
+/** true für ein Bild, das die App auf einer Karte anzeigen und speichern darf */
+export function isPhoto(value: unknown): value is string {
+  return isJpeg(value, MAX_PHOTO_CHARS, MAX_EDGE);
 }
 
 /** Die reinen Bilddaten (Base64), etwa für eine vCard */
 export function photoData(photo: string): string {
   return photo.slice(PREFIX.length);
+}
+
+/** Öffnet eine Bilddatei. Die Adresse in `src` gibt frei, wer das Bild nicht mehr braucht. */
+export function loadImage(file: File): Promise<HTMLImageElement> {
+  const url = URL.createObjectURL(file);
+  return new Promise<HTMLImageElement>((resolve, reject) => {
+    const image = new Image();
+    image.onload = () => (image.naturalWidth > 0 && image.naturalHeight > 0 ? resolve(image) : reject(new Error('leer')));
+    image.onerror = () => reject(new Error('nicht lesbar'));
+    image.src = url;
+  }).catch((error) => {
+    URL.revokeObjectURL(url);
+    throw error;
+  });
 }
 
 /** Der sichtbare Ausschnitt: Mittelpunkt in Bildpunkten und Vergrößerung ab 1 */

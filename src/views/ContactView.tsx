@@ -28,6 +28,8 @@ import { ADDRESS_CARD_FIELDS, type AddressCardField, type ContactPrivate, type C
 import { mergeRecords } from '../model/merge';
 import { Icon } from '../ui/Icon';
 import { channelsFor } from '../model/message';
+import { listHandshakes, stateOf } from '../handshake/book';
+import { HandshakeList } from '../ui/HandshakeList';
 import { deleteCustody } from '../trust/custody';
 
 type Dialog = 'revoke' | 'remove' | null;
@@ -100,6 +102,7 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
     }
   }
   const hasOwnNotes = Object.keys(ownNotes).length > 0;
+  const handshakes = listHandshakes(appState, connectionId);
   const mergedEntries = connection.merged ?? [];
 
   const split = async (mergedId: string, mergedName: string) => {
@@ -398,6 +401,22 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
         </Section>
       )}
 
+      {!isLocal && (
+        <Section title="Handschlag">
+          <p className="small" style={{ marginBottom: 'var(--s-3)' }}>
+            Etwas ausgemacht? Haltet es fest. Ihr stimmt beide demselben Text zu, und die Doichain belegt, seit wann er
+            besteht.
+          </p>
+          {handshakes.length > 0 && <HandshakeList handshakes={handshakes} connections={appState.connections} />}
+          <div className="actions" style={{ marginTop: 'var(--s-4)' }}>
+            <a className="btn" href={href('kontakt', connectionId, 'handschlag')}>
+              <Icon name="handshake" />
+              Handschlag vorschlagen
+            </a>
+          </div>
+        </Section>
+      )}
+
       {!isLocal && connection.custody && (
         <div className="note section" data-testid="custody-note">
           <p className="note-title">Du bist eine Vertrauensperson</p>
@@ -622,6 +641,13 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
               Angaben zurück, sobald {name} sie das nächste Mal öffnet. Dafür muss auf beiden Seiten das
               Postfach eingeschaltet sein.
             </p>
+            {handshakes.length > 0 && (
+              <p>
+                {handshakes.some((item) => stateOf(item) === 'agreed')
+                  ? 'Abgemachte Handschläge bleiben dir unter „Mehr“ erhalten. Offene Vorschläge verfallen.'
+                  : 'Offene Handschläge verfallen.'}
+              </p>
+            )}
           </>
         )}
       </ConfirmDialog>

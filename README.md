@@ -312,6 +312,7 @@ Unter **Mehr → Über diese App** stehen die Version, der Stand und das Datum, 
 | **Gratulieren, Bescheid sagen** | Fertige Nachricht zum Geburtstag oder nach einer neuen Nummer, gesendet per WhatsApp, SMS oder E-Mail |
 | **Gemeinsame Listen** | Klasse, Verein, Hausgemeinschaft: Alle tragen sich selbst ein, niemand pflegt eine Tabelle |
 | **Postanschriften einsammeln** | Anlass anlegen, Kontakte über persönliche Links um ihre Anschrift bitten, Stand je Kontakt, CSV-Export |
+| **Handschlag** | Mit einem Kontakt festhalten, was ausgemacht ist. Beide bestätigen denselben Text, der Nachweis steht in der Doichain, der Beleg lässt sich ohne die App prüfen |
 | **Adressetiketten** | Druckvorschau, A4-Vorlagen und eigenes Format in Millimetern, Startposition für angebrochene Bögen |
 | **Mehrere eigene Geräte** | Dasselbe Adressbuch auf Handy und Rechner, Abgleich direkt von Gerät zu Gerät |
 | **App** | Installierbar, offline nutzbar, helles und dunkles Farbschema |
@@ -380,6 +381,10 @@ Werden beim Bauen fest in die App übernommen. Vorlage: [.env.example](.env.exam
 | `BOX_DIR` (Dienst) | Ordner für die Fächer des Postfachs. Ohne Angabe liegen sie nur im Arbeitsspeicher und gehen beim Neustart verloren; `off` schaltet das Postfach ab |
 | `BOX_RATE` (Dienst) | Anfragen an das Postfach je Netzadresse und Minute (Standard 120) |
 | `BOX_SLOTS`, `BOX_MB` (Dienst) | Höchstzahl der Fächer und ihr Gesamtumfang in Megabyte. Ist die Grenze erreicht, nimmt der Dienst keine neuen Fächer an, vorhandene lassen sich weiter erneuern. |
+| `ANCHOR_DIR` (Dienst) | Ordner für die Prüfsummen der Handschläge, siehe unten. Ohne Angabe liegen sie nur im Arbeitsspeicher und es wird nichts verankert. `off` schaltet die Sammelstelle ab |
+| `ANCHOR_API_KEY` (Dienst) | Schlüssel der Stufe `poe` für die Doichain-API. Ohne ihn werden Prüfsummen nur gesammelt |
+| `ANCHOR_API_URL`, `ANCHOR_HOUR` (Dienst) | Adresse der Doichain-API (Standard `https://doi-api.sendlabs.de`) und Stunde des täglichen Nachweises in UTC (Standard 2) |
+| `VITE_CHAIN_URL` | Schnittstelle, über die die Prüfseite Belege gegen die Doichain prüft (Standard `https://verifile.it/api`) |
 | `VITE_PUBLIC_URL` | Öffentliche Adresse der App für das Vorschaubild, das Messenger bei einem geteilten Link zeigen |
 | `VITE_BOX_URL` | Adresse des Postfachs, falls es nicht neben dem Vermittlungsdienst unter `/box` liegt |
 
@@ -429,13 +434,33 @@ des Browsers ab und öffnet „Kontakte übernehmen". Das funktioniert nur in de
 App und nur in Browsern, die das unterstützen (Chrome und verwandte auf Android). Nach einem
 Update kann es einen Tag dauern, bis Android das geänderte Manifest übernimmt.
 
+### Nachweise für Handschläge einschalten (freiwillig)
+
+Haben zwei Kontakte einen Handschlag bestätigt, reichen ihre Geräte dessen Prüfsumme unter
+`/anchor` ein. Einmal am Tag verankert der Dienst eine gemeinsame Prüfsumme in der Doichain,
+also höchstens ein Eintrag je Tag, egal wie viele Handschläge es waren. Ohne neue Handschläge
+entsteht kein Eintrag. Format und Prüfung beschreibt [docs/Handschlag.md](docs/Handschlag.md).
+
+Dafür braucht der Dienst:
+
+1. einen eigenen Schlüssel der Stufe `poe` für die Doichain-API in `ANCHOR_API_KEY`. Er gehört
+   in eine Umgebungsdatei, die nur der Dienst lesen darf, nie in dieses Repository.
+2. einen beschreibbaren Ordner in `ANCHOR_DIR`, getrennt von `BOX_DIR` und in der Datensicherung.
+   Dort liegen die Rechenwege, bis die Geräte sie abgeholt haben.
+3. eine ausgehende Verbindung zur Doichain-API. Sperrt die systemd-Einheit das Netz
+   (`IPAddressDeny=any`), muss `IPAddressAllow` die Adresse der API und den Namensdienst nennen.
+
+Solange etwas davon fehlt, funktioniert der Handschlag samt Unterschriften trotzdem. Die App
+sagt dann, dass der Nachweis bei diesem Dienst noch nicht eingeschaltet ist.
+
 ### Was der Vermittlungsdienst sieht – und was nicht
 
 - **Sieht:** zufällige Sitzungskennungen, Raumcodes, technische Verbindungsdaten (darunter
   IP-Adressen) für den Aufbau der direkten Verbindung.
 - **Sieht nicht:** Namen, Karten, Freigaben, Notizen. Kontaktdaten laufen ausschließlich über
   die direkte, verschlüsselte Verbindung zwischen den Geräten.
-- **Speichert:** nichts.
+- **Speichert:** die verschlüsselten Fächer des Postfachs, die er nicht lesen kann, und die
+  Prüfsummen bestätigter Handschläge.
 
 Hinweis: Mit dem voreingestellten öffentlichen STUN-Server erfährt dessen Betreiber (Google)
 die IP-Adresse der Geräte. Wer das vermeiden will, trägt eigene Server ein. Mit nur einem Server
@@ -480,6 +505,7 @@ src/
   model/                Felder, Kontakt-Logik, Suche, Änderungstexte, Aktionen
   io/                   vCard, CSV, Export, verschlüsselte Sicherung
   store/                Automerge-Speicher, Migration, IndexedDB
+  handshake/            Handschlag: Format, Speicher, Austausch, Prüfung
   p2p/                  Vermittlung, direkte Verbindung, Abgleich
   router.ts             Navigation über die Adresse (#/…)
   pwa.ts                Installation und Offline-Betrieb
@@ -600,6 +626,9 @@ Gerät legt sich auf einen Einmalschlüssel fest), `PAIR_KEY` (Einmalschlüssel 
 Geräts), `PAIR_REVEAL` (Einmalschlüssel des vorhandenen Geräts). Beide zeigen eine Prüfzahl
 aus beiden Schlüsseln. Erst nach der Bestätigung folgt `PAIR_DATA` mit Schlüssel und
 Adressbuch, verschlüsselt mit einem Schlüssel aus beiden Einmalschlüsseln, und `PAIR_DONE`.
+
+**Handschläge** laufen über `HANDSHAKE` (Vorschlag, Zusage, Ablehnung, Rückzug, Bestätigung)
+und `HANDSHAKE_PHOTO`. Einzelheiten in [docs/Handschlag.md](docs/Handschlag.md).
 
 Wer gerade verbunden ist, steht nicht im Adressbuch. Das weiß nur das einzelne Gerät.
 

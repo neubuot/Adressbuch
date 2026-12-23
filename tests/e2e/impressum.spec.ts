@@ -31,7 +31,7 @@ test('Impressum und Datenschutz: ohne Adressbuch, auf Gästeseiten und unter „
   await expect(page.getByTestId('app-version')).toBeVisible();
   await page.getByRole('link', { name: 'Datenschutz' }).click();
   await expect(page.getByRole('heading', { name: 'Datenschutzhinweis' })).toBeVisible();
-  await expect(page.getByRole('heading', { name: '11. Deine Rechte' })).toBeVisible();
+  await expect(page.getByRole('heading', { name: '12. Deine Rechte' })).toBeVisible();
   await expect(page.locator('main')).toContainText('WEBanizer AG, Schulgasse 5, 84359 Simbach am Inn');
   await context.close();
 });

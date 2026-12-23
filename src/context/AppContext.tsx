@@ -9,6 +9,7 @@ import type { SignalingStatus } from '../p2p/signaling';
 import type { AppState } from '../types';
 import { getSignalingUrl, getBoxUrl } from '../config';
 import { contactName, displayNameOfCard } from '../model/contact';
+import { otherName, stateOf } from '../handshake/book';
 import { onPresence } from '../store/presence';
 
 interface AppContextValue {
@@ -60,7 +61,25 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
 
     // Karten, die während der Nutzung eintreffen, kurz ankündigen
     let knownReceived: Set<string> | null = null;
+    // Ebenso neue Vorschläge und Zusagen zu Handschlägen
+    let knownHandshakes: Map<string, string> | null = null;
+    const handshakeStates = (doc: AppState) =>
+      new Map(Object.values(doc.handshakes ?? {}).map((item) => [item.id, stateOf(item)]));
+    const announceHandshakes = (doc: AppState) => {
+      if (!knownHandshakes) return;
+      const before = knownHandshakes;
+      knownHandshakes = handshakeStates(doc);
+      for (const [id, state] of knownHandshakes) {
+        const item = doc.handshakes![id];
+        if (before.get(id) === state) continue;
+        const name = otherName(item, doc.connections);
+        if (!item.mine && state === 'open') showToast(`${name} schlägt dir einen Handschlag vor.`);
+        if (item.mine && state === 'agreed') showToast(`${name} hat zugestimmt. Der Handschlag gilt.`);
+        if (item.mine && state === 'declined') showToast(`${name} hat deinen Handschlag abgelehnt.`);
+      }
+    };
     const announce = (doc: AppState) => {
+      announceHandshakes(doc);
       const received = doc.received ?? {};
       const fresh = Object.keys(received).filter((id) => knownReceived && !knownReceived.has(id));
       if (knownReceived) knownReceived = new Set(Object.keys(received));
@@ -82,6 +101,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       if (cancelled) return;
       setAppState(store.getDoc());
       knownReceived = new Set(Object.keys(store.getDoc().received ?? {}));
+      knownHandshakes = handshakeStates(store.getDoc());
       setBlock(store.getBlock());
       setIsLoaded(true);
 

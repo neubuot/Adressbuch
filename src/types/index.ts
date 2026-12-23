@@ -8,7 +8,7 @@
  * wird nichts übertragen, damit kein Gerät Daten des anderen beschädigt.
  */
 export const SCHEMA_VERSION = '2.2.0';
-export const APP_VERSION = '0.11.0';
+export const APP_VERSION = '0.12.0';
 
 export function schemaMajor(version: string | undefined): number {
   const major = parseInt((version || '1').split('.')[0], 10);
@@ -467,6 +467,32 @@ export const MAX_GROUP_MEMBERS = 200;
 /** Wie lange eine unbeantwortete oder nicht zustande gekommene Vorstellung bestehen bleibt */
 export const INTRO_MAX_AGE_DAYS = 30;
 
+/**
+ * Ein Handschlag (siehe handshake/format.ts). Der Zustand ergibt sich aus den
+ * Angaben: Mit `accept` gilt er, sonst ist er offen, abgelehnt oder zurückgezogen.
+ */
+export interface Handshake {
+  id: string;
+  connectionId: string;
+  /** true: Ich habe ihn vorgeschlagen */
+  mine: boolean;
+  /** Die Abmachung genau in der unterschriebenen Form */
+  terms: string;
+  /** Unterschrift dessen, der vorgeschlagen hat */
+  offer: string;
+  /** Foto; fehlt beim Empfänger, bis es angekommen ist */
+  photo?: string;
+  accept?: { at: string; sig: string };
+  declinedAt?: string;
+  withdrawnAt?: string;
+  /** Die andere Seite weiß Bescheid, mehr ist nicht zu melden */
+  settled?: boolean;
+  /** Letzte Änderung */
+  changedAt: string;
+  /** Nachweis auf der Doichain */
+  proof?: { root: string; path: Array<{ side: 'l' | 'r'; hash: string }>; block: number; time: string; txid: string };
+}
+
 export interface AppState {
   schemaVersion: string;
   myCard: AddressCard;
@@ -496,6 +522,8 @@ export interface AppState {
   occasions?: Record<string, Occasion>;
   /** Karten, die auf meinen Link hin zurückkamen und auf mich warten (ab App 0.10) */
   received?: Record<string, ReceivedCard>;
+  /** Handschläge: was ich mit Kontakten ausgemacht habe (ab App 0.12) */
+  handshakes?: Record<string, Handshake>;
 }
 
 // --- Nachrichten zwischen zwei Geräten ---
@@ -625,7 +653,22 @@ export type PairMessage =
   | { type: 'PAIR_DATA'; seq: number; total: number; data: string }
   | { type: 'PAIR_DONE' };
 
+/** Neues zu Handschlägen mit diesem Kontakt, siehe handshake/book.ts */
+export interface HandshakeMessage {
+  type: 'HANDSHAKE';
+  items: unknown;
+}
+
+/** Das Foto zu einem vorgeschlagenen Handschlag */
+export interface HandshakePhotoMessage {
+  type: 'HANDSHAKE_PHOTO';
+  id: string;
+  photo: string;
+}
+
 export type P2PMessage =
+  | HandshakeMessage
+  | HandshakePhotoMessage
   | OwnStateMessage
   | OwnSyncMessage
   | PairMessage

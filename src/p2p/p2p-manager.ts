@@ -24,6 +24,8 @@ import { getCustody, putRecovery, type VaultPiece } from '../trust/custody';
 import { Mailbox, setMailbox } from '../box/mailbox';
 import { resetPresence } from '../store/presence';
 import { PubSync, setPubSync } from '../pub/pub-sync';
+import { HandshakeSync, createAnchorRequest, setHandshakeSync } from '../handshake/sync';
+import { getAnchorUrl } from '../config';
 import { createBoxRequest } from '../pub/sealed';
 import type { OwnSyncState } from '../own/own-sync';
 import { deriveOwnRoom, type PairingPayload } from '../own/pairing';
@@ -162,6 +164,13 @@ export class P2PManager implements SyncHost {
         const pubSync = new PubSync(createBoxRequest(this.config.boxUrl), keyPair);
         setPubSync(pubSync);
         pubSync.start();
+        const handshakes = new HandshakeSync(
+          keyPair,
+          createBoxRequest(this.config.boxUrl),
+          createAnchorRequest(getAnchorUrl(this.config.boxUrl))
+        );
+        setHandshakeSync(handshakes);
+        handshakes.start();
       }
 
       const signaling = new SignalingClient(this.config.signalingUrl, this.localSessionId);
@@ -443,6 +452,7 @@ export class P2PManager implements SyncHost {
       this.frozen = true;
       setMailbox(null);
       setPubSync(null);
+      setHandshakeSync(null);
       await store.replaceWith(payload.snapshot, { asOwnDevice: true });
       localStorage.setItem('p2p-keypair', JSON.stringify(payload.keyPair));
       // Die Merker des Postfachs gehörten zum bisherigen Schlüssel
@@ -808,6 +818,7 @@ export class P2PManager implements SyncHost {
     this.destroyed = true;
     setMailbox(null);
     setPubSync(null);
+    setHandshakeSync(null);
     if (this.unsubscribeStore) {
       this.unsubscribeStore();
       this.unsubscribeStore = null;

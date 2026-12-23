@@ -33,6 +33,22 @@ export function getBoxUrl(): string {
   return url.toString();
 }
 
+/** Sammelstelle für Handschläge, liegt neben dem Postfach (Pfad /anchor) */
+export function getAnchorUrl(boxUrl: string = getBoxUrl()): string {
+  const url = new URL(boxUrl);
+  url.pathname = url.pathname.replace(/box\/?$/, 'anchor');
+  return url.toString();
+}
+
+/**
+ * Schnittstelle, über die ein Beleg gegen die Doichain geprüft wird. Der
+ * Browser fragt sie direkt, nicht über unseren Dienst. Überschreibbar beim
+ * Bauen mit VITE_CHAIN_URL.
+ */
+export function getChainUrl(): string {
+  return (import.meta.env.VITE_CHAIN_URL || 'https://verifile.it/api').replace(/\/$/, '');
+}
+
 const DEFAULT_ICE_SERVERS: RTCIceServer[] = [{ urls: 'stun:stun.l.google.com:19302' }];
 
 /**

@@ -1734,3 +1734,62 @@ label.row:hover {
 .prose li + li {
   margin-top: var(--s-1);
 }
+
+/* Handschlag */
+
+.handshake-text {
+  margin-inline: 0;
+  padding: var(--s-5) var(--s-4);
+  font-size: var(--text-l);
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  background: var(--c-surface);
+  border: var(--hairline) solid var(--c-line);
+  border-radius: var(--radius-l);
+  box-shadow: var(--shadow);
+}
+
+.handshake-photo {
+  display: block;
+  max-width: 100%;
+  max-height: 60vh;
+  margin: var(--s-4) 0;
+  border-radius: var(--radius);
+}
+
+.handshake-input {
+  min-height: 9rem;
+}
+
+.clamp {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 2;
+}
+
+.check {
+  align-items: flex-start;
+}
+
+.check-mark {
+  display: grid;
+  flex: none;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  font-weight: 700;
+  color: var(--c-ink-2);
+  background: var(--c-fill);
+  border-radius: 50%;
+}
+
+.check-good {
+  color: var(--c-good);
+  background: var(--c-good-soft);
+}
+
+.check-bad {
+  color: var(--c-danger);
+  background: var(--c-fill);
+}

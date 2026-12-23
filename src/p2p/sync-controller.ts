@@ -26,6 +26,7 @@ import { MAX_VAULT_CHARS, sealVault } from '../trust/vault';
 import { splitText, TextAssembler } from '../trust/chunks';
 import { enterPresence, leavePresence } from '../store/presence';
 import { OwnSync, type OwnSyncState } from '../own/own-sync';
+import { applyItems, applyPhoto, openPhotos, outbox } from '../handshake/book';
 import { AUTH_VERSION, authText } from './auth';
 
 /**
@@ -83,6 +84,9 @@ export class SyncController {
   private lastSentHash: string | null = null;
   /** Vorstellungen, die in dieser Verbindung schon gesendet wurden */
   private sentIntros = new Set<string>();
+  /** Was zu Handschlägen zuletzt gesendet wurde, dazu die schon gesendeten Fotos */
+  private sentHandshakes = stableHash([]);
+  private sentPhotos = new Set<string>();
   /** true: Diese Verbindung dient nur einer Wiederherstellung über Vertraute */
   private recoveryMode = false;
   /** true: Diese Verbindung dient nur dem Koppeln eines eigenen Geräts */
@@ -147,6 +151,12 @@ export class SyncController {
         break;
       case 'INTRO':
         await this.handleIntro(message.id, message.pubKey, message.name);
+        break;
+      case 'HANDSHAKE':
+        if (this.ready && this.connectionId) await applyItems(this.host.localPubKey, this.connectionId, message.items);
+        break;
+      case 'HANDSHAKE_PHOTO':
+        if (this.ready && this.connectionId) await applyPhoto(this.connectionId, message.id, message.photo);
         break;
       case 'VAULT_CHECK':
         await this.handleVaultCheck();
@@ -311,6 +321,7 @@ export class SyncController {
     this.host.onLinked(this.sessionId, connectionId, decision === 'new');
     this.sendStateHash();
     this.sendIntros();
+    this.sendHandshakes();
     this.sendVaultCheck();
   }
 
@@ -450,6 +461,23 @@ export class SyncController {
     }
   }
 
+  /** Sendet, was dieser Kontakt zu Handschlägen noch nicht bestätigt hat */
+  private sendHandshakes(): void {
+    if (!this.ready || !this.connectionId) return;
+    const doc = store.getDoc();
+    const items = outbox(doc, this.connectionId);
+    const hash = stableHash(items);
+    if (hash === this.sentHandshakes) return;
+    this.sentHandshakes = hash;
+    this.peerConnection.send({ type: 'HANDSHAKE', items });
+    // Das Foto erst nach dem Vorschlag, zu dem es gehört
+    for (const { id, photo } of openPhotos(doc, this.connectionId)) {
+      if (this.sentPhotos.has(id)) continue;
+      this.sentPhotos.add(id);
+      this.peerConnection.send({ type: 'HANDSHAKE_PHOTO', id, photo });
+    }
+  }
+
   private async handleIntro(id: unknown, pubKey: unknown, name: unknown): Promise<void> {
     if (!this.ready || !this.connectionId) return;
     if (typeof id !== 'string' || id.length < 8 || id.length > 80) return;
@@ -547,6 +575,7 @@ export class SyncController {
       this.sendPatch();
     }
     this.sendIntros();
+    this.sendHandshakes();
     this.sendVaultCheck();
   }
 
