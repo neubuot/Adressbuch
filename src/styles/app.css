@@ -1651,3 +1651,15 @@ label.row:hover {
 .benefits .icon {
   color: var(--c-good);
 }
+
+/* Impressum am Ende von Seiten ohne Navigation */
+
+.legal {
+  margin-top: var(--s-6);
+  text-align: center;
+}
+
+.legal a {
+  display: inline-block;
+  padding: var(--s-3);
+}
