@@ -157,3 +157,37 @@ test('Handschlag: ablehnen und zurückziehen kommen an', async ({ browser }) => 
 
   for (const person of [anna, ben]) await person.context.close();
 });
+
+test('Handschlag: sagt erst dann, dass der Nachweis kommt, wenn der Dienst es bestätigt', async ({ browser }) => {
+  const anna = await openApp(browser);
+  const ben = await openApp(browser);
+  let mode: 'gestört' | 'aus' | 'an' = 'gestört';
+  await anna.context.route('**/anchor', (route) =>
+    mode === 'gestört' ? route.abort() : route.fulfill({ json: { active: mode === 'an', proofs: {}, waiting: [] } })
+  );
+  await onboard(anna.page, 'Anna', 'Amann');
+  await onboard(ben.page, 'Ben', 'Beck');
+  await connect(anna.page, ben.page, 'Privat', 'Privat');
+  await anna.page.goto('/#/');
+  await anna.page.getByRole('link', { name: /Ben Beck/ }).first().click();
+  await anna.page.getByRole('link', { name: 'Handschlag vorschlagen' }).click();
+  await anna.page.getByLabel('Was habt ihr ausgemacht?').fill('Ich gieße deine Blumen.');
+  await anna.page.getByRole('button', { name: 'Vorschlagen' }).click();
+  await ben.page.goto('/#/aktuelles');
+  await ben.page.getByTestId('handshake').getByRole('link').click({ timeout: CONNECT_TIMEOUT });
+  await ben.page.getByRole('button', { name: 'Einverstanden' }).click();
+  await ben.page.getByRole('button', { name: 'Ja, abgemacht' }).click();
+
+  // Der Dienst ist nicht erreichbar, dann ohne Nachweise. Die offene Ansicht zieht von selbst nach
+  await expect(anna.page.getByTestId('proof-waiting')).toContainText('noch nicht erreicht', { timeout: CONNECT_TIMEOUT });
+  mode = 'aus';
+  await anna.page.evaluate(() => window.dispatchEvent(new Event('online')));
+  await expect(anna.page.getByTestId('proof-waiting')).toContainText('noch nicht eingeschaltet');
+  await anna.page.goto('/#/mehr/handschlaege');
+  await expect(anna.page.getByTestId('handshake')).toContainText('Gilt, noch ohne Nachweis');
+
+  mode = 'an';
+  await anna.page.reload();
+  await expect(anna.page.getByTestId('handshake')).toContainText('der Nachweis ist unterwegs', { timeout: CONNECT_TIMEOUT });
+  for (const person of [anna, ben]) await person.context.close();
+});

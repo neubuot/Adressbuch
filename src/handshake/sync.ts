@@ -79,6 +79,26 @@ function readState(): SyncState {
   }
 }
 
+/** Ob der Dienst Nachweise schreibt; null, solange er das nicht gesagt hat */
+let proofService: boolean | null = null;
+const proofListeners = new Set<() => void>();
+
+export function getProofService(): boolean | null {
+  return proofService;
+}
+
+/** Meldet, wenn sich die Auskunft des Dienstes ändert */
+export function onProofService(listener: () => void): () => void {
+  proofListeners.add(listener);
+  return () => void proofListeners.delete(listener);
+}
+
+function setProofService(active: boolean): void {
+  if (proofService === active) return;
+  proofService = active;
+  proofListeners.forEach((listener) => listener());
+}
+
 export class HandshakeSync {
   private state = readState();
   private privateKey: Promise<CryptoKey> | null = null;
@@ -90,8 +110,6 @@ export class HandshakeSync {
   private stopped = true;
   private asked = new Set<string>();
   private askedAt = 0;
-  /** Ob der Dienst Nachweise schreibt; null, solange das nicht bekannt ist */
-  private active: boolean | null = null;
   private seen: unknown = null;
   private readonly onWake = () => {
     if (typeof document === 'undefined' || document.visibilityState !== 'hidden') void this.sync();
@@ -133,10 +151,6 @@ export class HandshakeSync {
       window.removeEventListener('online', this.onWake);
       document.removeEventListener('visibilitychange', this.onWake);
     }
-  }
-
-  isActive(): boolean | null {
-    return this.active;
   }
 
   sync(): Promise<void> {
@@ -369,7 +383,7 @@ export class HandshakeSync {
     if (open.every(({ hash }) => this.asked.has(hash)) && now - this.askedAt < ASK_INTERVAL_MS) return;
     const answer = await this.anchor(open.map(({ hash }) => hash));
     this.askedAt = now;
-    this.active = answer.active === true;
+    setProofService(answer.active === true);
     for (const { handshake, hash } of open) {
       this.asked.add(hash);
       const proof = await checkProof(hash, answer.proofs?.[hash]);
