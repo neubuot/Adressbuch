@@ -375,7 +375,7 @@ export const ContactsView: React.FC = () => {
                     ? 'Einer davon ist ein verbundener Kontakt.'
                     : `${selectedLinked} davon sind verbundene Kontakte.`}
                 </strong>{' '}
-                Die Verbindung wird getrennt. Was diese Kontakte bereits von dir erhalten haben, lässt
+                Die Verbindung wird getrennt, eure Chats verschwinden von diesem Gerät. Was diese Kontakte bereits von dir erhalten haben, lässt
                 sich von hier aus nicht sicher löschen. Bei allen, die gerade nicht verbunden sind, nimmt die App
                 deine Angaben zurück, sobald sie sie das nächste Mal öffnen. Dafür muss auf beiden Seiten das
                 Postfach eingeschaltet sein.

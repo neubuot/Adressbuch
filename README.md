@@ -313,6 +313,7 @@ Unter **Mehr → Über diese App** stehen die Version, der Stand und das Datum, 
 | **Gemeinsame Listen** | Klasse, Verein, Hausgemeinschaft: Alle tragen sich selbst ein, niemand pflegt eine Tabelle |
 | **Postanschriften einsammeln** | Anlass anlegen, Kontakte über persönliche Links um ihre Anschrift bitten, Stand je Kontakt, CSV-Export |
 | **Handschlag** | Mit einem Kontakt festhalten, was ausgemacht ist. Beide bestätigen denselben Text, der Nachweis steht in der Doichain, der Beleg lässt sich ohne die App prüfen |
+| **Sicherer Chat** | Unter vier Augen schreiben, ausschließlich direkt von Gerät zu Gerät, ohne Server und ohne Kopie in Sicherung oder Tresor, mit Sicherheitszahl |
 | **Adressetiketten** | Druckvorschau, A4-Vorlagen und eigenes Format in Millimetern, Startposition für angebrochene Bögen |
 | **Mehrere eigene Geräte** | Dasselbe Adressbuch auf Handy und Rechner, Abgleich direkt von Gerät zu Gerät |
 | **App** | Installierbar, offline nutzbar, helles und dunkles Farbschema |
@@ -505,6 +506,7 @@ src/
   model/                Felder, Kontakt-Logik, Suche, Änderungstexte, Aktionen
   io/                   vCard, CSV, Export, verschlüsselte Sicherung
   store/                Automerge-Speicher, Migration, IndexedDB
+  chat/                 Chat: Übertragung, eigene Ablage, Sicherheitszahl
   handshake/            Handschlag: Format, Speicher, Austausch, Prüfung
   p2p/                  Vermittlung, direkte Verbindung, Abgleich
   router.ts             Navigation über die Adresse (#/…)
@@ -630,6 +632,10 @@ Adressbuch, verschlüsselt mit einem Schlüssel aus beiden Einmalschlüsseln, un
 **Handschläge** laufen über `HANDSHAKE` (Vorschlag, Zusage, Ablehnung, Rückzug, Bestätigung)
 und `HANDSHAKE_PHOTO`. Einzelheiten in [docs/Handschlag.md](docs/Handschlag.md).
 
+**Chat** läuft nur über eine bestehende, ausgewiesene Verbindung: `CHAT_HI` (diese App kann
+chatten), `CHAT_MSG`, `CHAT_ACK` (die Nachricht ist gespeichert) und `CHAT_TYPING`. Unbestätigtes
+wird nach einem Abbruch wiederholt, Doppeltes erkennt der Empfänger an der Kennung.
+
 Wer gerade verbunden ist, steht nicht im Adressbuch. Das weiß nur das einzelne Gerät.
 
 ---
@@ -692,6 +698,17 @@ Wer gerade verbunden ist, steht nicht im Adressbuch. Das weiß nur das einzelne 
   Postanschriften). Andere mit demselben Link können sie nicht lesen, wohl aber überschreiben
   oder alle Fächer belegen. Eine Rückkarte ist nicht signiert. Sie wird deshalb nie von selbst
   zu einem Kontakt, sondern wartet, bis du sie übernimmst.
+- **Chat:** Nachrichten gehen ausschließlich über die direkte Verbindung (WebRTC/DTLS mit
+  Einmalschlüsseln je Verbindung), nie über das Postfach. Beide Seiten weisen sich dabei mit
+  ihrem Geräteschlüssel aus, gebunden an diese Leitung. Der Dienst sieht nur, dass zwei Geräte eine
+  Verbindung aufbauen. Die Sicherheitszahl (SHA-256 über beide öffentlichen Schlüssel, 30 Ziffern)
+  deckt auf, wenn sich beim ersten Verbinden jemand dazwischengeschaltet hat, sofern beide sie
+  wirklich vergleichen. Der Verlauf liegt in einer eigenen Datenbank des Browsers, unverschlüsselt
+  wie das Adressbuch, und geht weder in Sicherung und Tresor noch auf die eigenen anderen Geräte.
+  Wie bei jeder Web-App musst du dem Server vertrauen, der dir die App ausliefert. Trägst du einen
+  TURN-Server ein, laufen verschlüsselte Pakete unter Umständen über ihn. Er kann sie nicht lesen,
+  der Satz „nicht über unseren Server“ in der App stimmt dann aber nicht mehr und ist anzupassen.
+  Die Umsetzung ist von niemandem außer dem Autor geprüft.
 - **Nur Karten gehen über das Postfach.** Verbinden, Vorstellen und das Hinterlegen bei
   Vertrauten brauchen weiterhin beide Geräte gleichzeitig.
 - **Mehrere eigene Geräte:** Beim Koppeln gehen der private Geräteschlüssel und das ganze

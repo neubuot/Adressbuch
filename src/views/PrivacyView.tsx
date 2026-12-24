@@ -10,7 +10,7 @@ import { OPERATOR } from '../operator';
 import { Page, Section } from '../ui/Page';
 
 /** Datum der letzten inhaltlichen Änderung */
-const UPDATED = '23. Dezember 2026';
+const UPDATED = '24. Dezember 2026';
 
 const mail = <a href={`mailto:${OPERATOR.email}`}>{OPERATOR.email}</a>;
 
@@ -21,6 +21,7 @@ export const PrivacyView: React.FC<{ back: { href: string; label: string } }> = 
         <ul>
           <li>Dein Adressbuch liegt auf deinem Gerät. Ein Konto gibt es nicht.</li>
           <li>Inhalte, die über unseren Server gehen, hat dein Gerät vorher verschlüsselt. Wir können sie nicht lesen.</li>
+          <li>Chats laufen nur direkt zwischen zwei Geräten. Wir erhalten sie nicht, auch nicht verschlüsselt.</li>
           <li>Bestätigst du einen Handschlag, erhalten wir eine Prüfsumme davon, aber weder Inhalt noch Namen. Einmal am Tag schreiben wir eine gemeinsame Prüfsumme aller neuen Handschläge in eine öffentliche Blockchain. Dort lässt sie sich nicht mehr löschen.</li>
           <li>Die App enthält keine Werbung, keine Statistik und keine Cookies.</li>
           <li>Unser Server sieht wie jeder Webserver deine IP-Adresse und den Zeitpunkt des Zugriffs.</li>
@@ -42,7 +43,7 @@ export const PrivacyView: React.FC<{ back: { href: string; label: string } }> = 
 
     <Section title="2. Was auf deinem Gerät gespeichert wird">
       <div className="stack small prose">
-        <p>Die App speichert im Browser deines Geräts deine Karte, deine Kontakte, Notizen, Freigaben, Schlüssel und Einstellungen. Dazu kommen die Programmdateien, damit die App auch ohne Netz startet. Diese Daten sind dort nicht zusätzlich verschlüsselt. Schütze dein Gerät deshalb mit einer Sperre.</p>
+        <p>Die App speichert im Browser deines Geräts deine Karte, deine Kontakte, Notizen, Chats, Freigaben, Schlüssel und Einstellungen. Dazu kommen die Programmdateien, damit die App auch ohne Netz startet. Diese Daten sind dort nicht zusätzlich verschlüsselt. Schütze dein Gerät deshalb mit einer Sperre.</p>
         <p>Ohne diese Speicherung kann die App nicht arbeiten. Sie ist nach § 25 Abs. 2 Nr. 2 TDDDG ohne Einwilligung erlaubt. Du löschst alles, indem du in den Einstellungen deines Browsers die Daten dieser Website entfernst. Eine Kopie haben wir nicht. Lege vorher eine Sicherung an, wenn du dein Adressbuch behalten willst.</p>
       </div>
     </Section>
@@ -87,6 +88,7 @@ export const PrivacyView: React.FC<{ back: { href: string; label: string } }> = 
       <div className="stack small prose">
         <p>Sind beide Geräte online, tauschen sie Karten direkt und verschlüsselt aus. Dafür muss dein Gerät seine öffentliche IP-Adresse kennen. Es fragt sie bei einem Hilfsserver ab (STUN, stun.l.google.com). Das geschieht, wenn eine direkte Verbindung aufgebaut wird und wenn du in der App das Netz prüfst. Google erfährt dabei deine IP-Adresse und den Zeitpunkt, aber weder deine Kontakte noch Inhalte.</p>
         <p>Anbieter ist Google. Dabei können Daten in die USA gelangen. Die Google LLC ist nach dem Datenschutzrahmen EU-USA zertifiziert, für den ein Angemessenheitsbeschluss der EU-Kommission besteht (Art. 45 DSGVO). Mehr dazu steht unter <a href="https://policies.google.com/privacy" target="_blank" rel="noopener noreferrer">https://policies.google.com/privacy</a>. Rechtsgrundlage ist unser berechtigtes Interesse an einer direkten Verbindung ohne Umweg über unseren Server (Art. 6 Abs. 1 lit. f DSGVO).</p>
+        <p>Chat-Nachrichten gehen ausschließlich über diese direkte Verbindung. Ist dein Kontakt nicht da, warten sie auf deinem Gerät und nicht bei uns. Unser Server vermittelt nur die Verbindung nach Abschnitt 4. Gespeichert wird der Chat auf deinem Gerät und auf dem deines Kontakts, je Kontakt höchstens die letzten 2.000 Nachrichten. Du kannst ihn auf deinem Gerät jederzeit löschen. Auf dem anderen Gerät bleibt er dann stehen.</p>
         <p>Bei einer direkten Verbindung erfährt auch das Gerät deines Kontakts deine IP-Adresse. Das ist bei dieser Technik nicht zu vermeiden.</p>
       </div>
     </Section>
