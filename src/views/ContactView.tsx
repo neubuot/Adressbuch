@@ -219,8 +219,16 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
         </div>
       </div>
 
-      {(tel || channels.length > 0 || map || hasCard) && (
+      {(!isLocal || tel || channels.length > 0 || map || hasCard) && (
         <div className="quick">
+          {!isLocal && (
+            <a className="quick-item quick-main" href={href('chat', connectionId)}>
+              <span className="tile" aria-hidden="true">
+                <Icon name="lock" />
+              </span>
+              Sicherer Chat
+            </a>
+          )}
           {tel && (
             <a className="quick-item" href={tel}>
               <span className="tile" aria-hidden="true">
@@ -633,7 +641,7 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
           <>
             <p>
               Die Verbindung wird getrennt. Die Angaben von {name} und deine Notizen dazu werden von
-              diesem Gerät gelöscht; {name} erhält keine Änderungen mehr von dir.
+              diesem Gerät gelöscht, ebenso euer Chat. {name} erhält keine Änderungen mehr von dir.
             </p>
             <p>
               <strong>Ehrlich gesagt:</strong> Was {name} bereits von dir erhalten hat, lässt sich von

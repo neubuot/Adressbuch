@@ -11,6 +11,7 @@ import { MyCardView } from './views/MyCardView';
 import { MoreView } from './views/MoreView';
 import { NewsView } from './views/NewsView';
 import { waitingForMe } from './handshake/book';
+import { useChat } from './chat/useChat';
 import { countUnseen, getActivitySeenAt } from './model/activity';
 import { OnboardingView } from './views/OnboardingView';
 import { LegalLinks } from './ui/LegalLinks';
@@ -57,6 +58,8 @@ const HandshakeNewView = lazy(() => import('./views/HandshakeViews').then((m) =>
 const HandshakeView = lazy(() => import('./views/HandshakeViews').then((m) => ({ default: m.HandshakeView })));
 const HandshakesView = lazy(() => import('./views/HandshakeViews').then((m) => ({ default: m.HandshakesView })));
 const CheckView = lazy(() => import('./views/CheckView').then((m) => ({ default: m.CheckView })));
+const ChatsView = lazy(() => import('./views/ChatViews').then((m) => ({ default: m.ChatsView })));
+const ChatView = lazy(() => import('./views/ChatViews').then((m) => ({ default: m.ChatView })));
 const NetCheckView = lazy(() => import('./views/NetCheckView').then((m) => ({ default: m.NetCheckView })));
 
 function buildAppTitle(firstName: string | undefined, lastName: string | undefined): string {
@@ -67,16 +70,18 @@ function buildAppTitle(firstName: string | undefined, lastName: string | undefin
   return name ? `P2P Adressbuch von ${name}` : 'P2P Adressbuch';
 }
 
-type NavId = 'kontakte' | 'aktuelles' | 'karte' | 'mehr';
+type NavId = 'kontakte' | 'chat' | 'aktuelles' | 'karte' | 'mehr';
 
 const NAV: Array<{ id: NavId; label: string; icon: IconName; segments: string[] }> = [
   { id: 'kontakte', label: 'Kontakte', icon: 'contacts', segments: [] },
+  { id: 'chat', label: 'Chat', icon: 'message', segments: ['chat'] },
   { id: 'aktuelles', label: 'Aktuelles', icon: 'news', segments: ['aktuelles'] },
   { id: 'karte', label: 'Meine Karte', icon: 'card', segments: ['karte'] },
   { id: 'mehr', label: 'Mehr', icon: 'more', segments: ['mehr'] },
 ];
 
 function navOf(route: string[]): NavId {
+  if (route[0] === 'chat') return 'chat';
   if (route[0] === 'karte' || route[0] === 'zeigen' || route[0] === 'bescheid') return 'karte';
   if (route[0] === 'aktuelles' || route[0] === 'gratulieren' || route[0] === 'vorstellung') return 'aktuelles';
   if (route[0] === 'mehr' || route[0] === 'g') return 'mehr';
@@ -98,6 +103,8 @@ function renderView(route: string[]): React.ReactNode {
       ) : (
         <ContactView key={second} connectionId={second} />
       );
+    case 'chat':
+      return second ? <ChatView key={second} connectionId={second} /> : <ChatsView />;
     case 'verbinden':
       if (second === 'fuer' && third) return <ConnectView key={third} forContactId={third} />;
       return <ConnectView key={second ?? 'neu'} code={second} />;
@@ -163,9 +170,11 @@ function AppContent() {
 
   const appTitle = buildAppTitle(appState.myCard.firstName, appState.myCard.lastName);
 
+  const unreadChats = useChat().unread();
+
   useEffect(() => {
-    document.title = appTitle;
-  }, [appTitle]);
+    document.title = unreadChats > 0 ? `(${unreadChats}) ${appTitle}` : appTitle;
+  }, [appTitle, unreadChats]);
 
   // Nach einem Seitenwechsel den Fokus an den Anfang des Inhalts setzen
   const firstRender = useRef(true);
@@ -311,7 +320,7 @@ function AppContent() {
     waitingForMe(appState).length;
 
   return (
-    <div className="shell">
+    <div className={`shell${route[0] === 'chat' && appState.connections[route[1]] ? ' shell-chat' : ''}`}>
       <a className="skip-link" href="#inhalt" onClick={(event) => {
         event.preventDefault();
         mainRef.current?.focus();
@@ -334,6 +343,12 @@ function AppContent() {
               <Icon name={item.icon} size={24} />
             </span>
             <span>{item.label}</span>
+            {item.id === 'chat' && unreadChats > 0 && (
+              <span className="badge badge-accent">
+                {unreadChats}
+                <span className="visually-hidden"> {unreadChats === 1 ? 'neue Nachricht' : 'neue Nachrichten'}</span>
+              </span>
+            )}
             {item.id === 'aktuelles' && unseen > 0 && (
               <span className="badge">
                 {unseen}

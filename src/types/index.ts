@@ -8,7 +8,7 @@
  * wird nichts übertragen, damit kein Gerät Daten des anderen beschädigt.
  */
 export const SCHEMA_VERSION = '2.2.0';
-export const APP_VERSION = '0.12.2';
+export const APP_VERSION = '0.13.0';
 
 export function schemaMajor(version: string | undefined): number {
   const major = parseInt((version || '1').split('.')[0], 10);
@@ -666,7 +666,15 @@ export interface HandshakePhotoMessage {
   photo: string;
 }
 
+/** Chat zwischen zwei Geräten, siehe chat/chat.ts */
+export type ChatWireMessage =
+  | { type: 'CHAT_HI' }
+  | { type: 'CHAT_MSG'; id: string; text: string; at: number }
+  | { type: 'CHAT_ACK'; id: string }
+  | { type: 'CHAT_TYPING' };
+
 export type P2PMessage =
+  | ChatWireMessage
   | HandshakeMessage
   | HandshakePhotoMessage
   | OwnStateMessage

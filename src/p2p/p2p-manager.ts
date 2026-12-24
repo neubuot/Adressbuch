@@ -17,6 +17,7 @@ import {
   generateConnectionCode,
   normalizeConnectionCode,
 } from '../utils/crypto';
+import { chat } from '../chat/chat';
 import { store } from '../store/automerge-store';
 import type { SignalData } from 'simple-peer';
 import { forgetBoxState } from '../box/reset';
@@ -457,6 +458,8 @@ export class P2PManager implements SyncHost {
       localStorage.setItem('p2p-keypair', JSON.stringify(payload.keyPair));
       // Die Merker des Postfachs gehörten zum bisherigen Schlüssel
       forgetBoxState();
+      // Ebenso die Chats: Sie gehörten zu den bisherigen Kontakten
+      await chat.clearAll().catch(() => undefined);
       this.emit({ type: 'pairing', phase: 'received' });
     } catch (error) {
       console.error('Koppeln fehlgeschlagen', error);
@@ -740,6 +743,7 @@ export class P2PManager implements SyncHost {
   }
 
   private forgetContact(connectionId: string): void {
+    void chat.clear(connectionId).catch((error) => console.warn('Chat ließ sich nicht löschen', error));
     for (const link of Array.from(this.links.values())) {
       if (link.connectionId === connectionId) this.teardown(link.sessionId, false);
     }

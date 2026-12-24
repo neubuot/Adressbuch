@@ -27,6 +27,7 @@ import { splitText, TextAssembler } from '../trust/chunks';
 import { enterPresence, leavePresence } from '../store/presence';
 import { OwnSync, type OwnSyncState } from '../own/own-sync';
 import { applyItems, applyPhoto, openPhotos, outbox } from '../handshake/book';
+import { chat, type ChatLink } from '../chat/chat';
 import { AUTH_VERSION, authText } from './auth';
 
 /**
@@ -97,6 +98,11 @@ export class SyncController {
   private vaultDropSent = false;
   private depositing = false;
   private vaultIn = new TextAssembler(MAX_VAULT_CHARS);
+  private readonly chatLink: ChatLink = {
+    send: (message) => {
+      if (this.ready) this.peerConnection.send(message);
+    },
+  };
   private queue: Promise<void> = Promise.resolve();
 
   constructor(
@@ -157,6 +163,13 @@ export class SyncController {
         break;
       case 'HANDSHAKE_PHOTO':
         if (this.ready && this.connectionId) await applyPhoto(this.connectionId, message.id, message.photo);
+        break;
+      case 'CHAT_HI':
+      case 'CHAT_MSG':
+      case 'CHAT_ACK':
+      case 'CHAT_TYPING':
+        // Nur von verbundenen Kontakten, die sich ausgewiesen haben
+        if (this.ready && this.getConnection()) await chat.handle(this.chatLink, message);
         break;
       case 'VAULT_CHECK':
         await this.handleVaultCheck();
@@ -323,6 +336,7 @@ export class SyncController {
     this.sendIntros();
     this.sendHandshakes();
     this.sendVaultCheck();
+    chat.attach(connectionId, this.chatLink);
   }
 
   // --- Wiederherstellung über Vertraute ---
@@ -609,6 +623,7 @@ export class SyncController {
     this.destroyed = true;
     const wasReady = this.ready;
     this.ready = false;
+    chat.detach(this.chatLink);
     if (wasReady && this.connectionId) leavePresence(this.connectionId);
     this.ownSync?.stop();
     this.ownSync = null;

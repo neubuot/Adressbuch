@@ -10,6 +10,7 @@ import type { AppState } from '../types';
 import { getSignalingUrl, getBoxUrl } from '../config';
 import { contactName, displayNameOfCard } from '../model/contact';
 import { otherName, stateOf } from '../handshake/book';
+import { chat } from '../chat/chat';
 import { onPresence } from '../store/presence';
 
 interface AppContextValue {
@@ -93,6 +94,11 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setSaveFailed(store.hasSaveError());
       announce(doc);
     });
+    const unsubscribeChat = chat.onIncoming((peer) => {
+      const connection = store.getDoc().connections[peer];
+      // Ohne den Text: Vielleicht schaut gerade jemand mit auf den Bildschirm
+      if (connection) showToast(`Neue Nachricht von ${contactName(connection)}.`);
+    });
     const disconnectTabs = store.connectTabs();
     const unsubscribePresence = onPresence(() => setPresence((count) => count + 1));
 
@@ -106,6 +112,10 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       setIsLoaded(true);
 
       if (store.getBlock()) return;
+
+      await chat
+        .load((peer) => !!store.getDoc().connections[peer])
+        .catch((error) => console.warn('Chats ließen sich nicht laden', error));
 
       // Befristete Freigaben: beim Start und danach regelmäßig auf Ablauf prüfen
       await store.expireShares();
@@ -138,6 +148,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       unsubscribeStore();
       disconnectTabs();
       unsubscribePresence();
+      unsubscribeChat();
       unsubscribeStatus?.();
       unsubscribeLink?.();
       getP2PManager()?.destroy();

@@ -1,6 +1,6 @@
 # Bedienungsanleitung P2P Adressbuch
 
-Stand: App-Version 0.12.2 (Dezember 2026)
+Stand: App-Version 0.13.0 (Dezember 2026)
 
 Das P2P Adressbuch ist ein Adressbuch, das sich selbst aktuell hält. Jeder pflegt nur seine
 eigene Kontaktkarte und legt für jeden Kontakt fest, was dieser davon sehen darf. Ändert
@@ -25,14 +25,15 @@ eigenen Geräten. Die Daten gehen direkt von Gerät zu Gerät.
 12. [Postanschriften einsammeln](#12-postanschriften-einsammeln)
 13. [Adressetiketten drucken](#13-adressetiketten-drucken)
 14. [Handschlag: festhalten, was ausgemacht ist](#14-handschlag-festhalten-was-ausgemacht-ist)
-15. [Vorhandene Kontakte übernehmen und exportieren](#15-vorhandene-kontakte-übernehmen-und-exportieren)
-16. [Mehrere eigene Geräte](#16-mehrere-eigene-geräte)
-17. [Daten sichern und wiederherstellen](#17-daten-sichern-und-wiederherstellen)
-18. [Wiederherstellung über Vertraute](#18-wiederherstellung-über-vertraute)
-19. [Einstellungen](#19-einstellungen)
-20. [Wenn etwas nicht klappt](#20-wenn-etwas-nicht-klappt)
-21. [Was mit deinen Daten geschieht](#21-was-mit-deinen-daten-geschieht)
-22. [Häufige Fragen](#22-häufige-fragen)
+15. [Chat unter vier Augen](#15-chat-unter-vier-augen)
+16. [Vorhandene Kontakte übernehmen und exportieren](#16-vorhandene-kontakte-übernehmen-und-exportieren)
+17. [Mehrere eigene Geräte](#17-mehrere-eigene-geräte)
+18. [Daten sichern und wiederherstellen](#18-daten-sichern-und-wiederherstellen)
+19. [Wiederherstellung über Vertraute](#19-wiederherstellung-über-vertraute)
+20. [Einstellungen](#20-einstellungen)
+21. [Wenn etwas nicht klappt](#21-wenn-etwas-nicht-klappt)
+22. [Was mit deinen Daten geschieht](#22-was-mit-deinen-daten-geschieht)
+23. [Häufige Fragen](#23-häufige-fragen)
 
 ---
 
@@ -61,11 +62,11 @@ Hast du schon ein Adressbuch, tippe beim ersten Start auf **Ich habe schon ein A
 Dort gibt es drei Wege:
 
 - **Ich möchte eine Sicherung wiederherstellen** (siehe
-  [Abschnitt 17](#17-daten-sichern-und-wiederherstellen))
+  [Abschnitt 18](#18-daten-sichern-und-wiederherstellen))
 - **Ich nutze die App schon auf einem anderen Gerät und möchte dieses Gerät koppeln** (siehe
-  [Abschnitt 16](#16-mehrere-eigene-geräte))
+  [Abschnitt 17](#17-mehrere-eigene-geräte))
 - **Ich habe Vertraute festgelegt und möchte mein Adressbuch über sie zurückholen** (siehe
-  [Abschnitt 18](#18-wiederherstellung-über-vertraute))
+  [Abschnitt 19](#19-wiederherstellung-über-vertraute))
 
 ### Als App installieren (empfohlen)
 
@@ -80,17 +81,18 @@ funktioniert auch ohne Internet.
   Installationssymbol rechts in der Adresszeile verwenden.
 
 > **Wichtig:** Dein Adressbuch liegt nur auf diesem Gerät. Lege gleich am Anfang eine
-> Sicherung an ([Abschnitt 17](#17-daten-sichern-und-wiederherstellen)).
+> Sicherung an ([Abschnitt 18](#18-daten-sichern-und-wiederherstellen)).
 
 ---
 
 ## 2. Aufbau der App
 
-Die App hat vier Bereiche. Auf dem Handy stehen sie unten, am Computer links.
+Die App hat fünf Bereiche. Auf dem Handy stehen sie unten, am Computer links.
 
 | Bereich | Was du dort findest |
 | --- | --- |
 | **Kontakte** | Alle Kontakte mit Suche, Tags und Mehrfachauswahl, dazu **Karte zeigen**, **Kontakt verbinden** und **+** zum Anlegen |
+| **Chat** | Deine Gespräche unter vier Augen, direkt von Gerät zu Gerät ([Abschnitt 15](#15-chat-unter-vier-augen)) |
 | **Aktuelles** | Neue Karten, was sich bei deinen Kontakten geändert hat, Geburtstage, lange nicht gesprochen, Vorstellungen |
 | **Meine Karte** | Deine Karte zum Zeigen und deine eigenen Angaben, die du anderen freigeben kannst |
 | **Mehr** | Sicherung, Geräte, Links, Listen, Anschriften, Import und Export, Einstellungen, Impressum, Datenschutz |
@@ -223,7 +225,7 @@ deine Notizen. Mit den Tags darunter filterst du die Liste, zum Beispiel nach �
 
 Ein Tipp auf den Namen öffnet den Kontakt. Dort findest du:
 
-- **Schnelle Aktionen:** **Anrufen**, **WhatsApp**, **SMS**, **E-Mail**, **Karte** (öffnet die
+- **Schnelle Aktionen:** **Sicherer Chat** (bei verbundenen Kontakten), **Anrufen**, **WhatsApp**, **SMS**, **E-Mail**, **Karte** (öffnet die
   Adresse in der Karten-App). Es erscheint nur, was mit den Angaben möglich ist.
 - **Angaben:** was die Person dir freigegeben hat.
 - **Ins Telefonbuch:** speichert den Kontakt als vCard im Telefonbuch des Geräts.
@@ -249,7 +251,7 @@ In der Kontaktliste auf **Auswählen** tippen und Kontakte ankreuzen. Für die A
 
 Im Kontakt ganz unten auf **Kontakt entfernen** (bei verbundenen Kontakten) oder
 **Eintrag löschen** (bei nicht verbundenen Einträgen). Der Eintrag und deine Notizen dazu
-werden aus deinem Adressbuch gelöscht.
+werden aus deinem Adressbuch gelöscht, bei verbundenen Kontakten auch euer Chat auf diesem Gerät.
 
 Bei verbundenen Kontakten zieht die App dabei auch deine Angaben zurück. Ist die Person gerade
 nicht da, geschieht das, sobald sie ihre App das nächste Mal öffnet. Dafür muss auf beiden
@@ -454,7 +456,53 @@ Offene Vorschläge verfallen.
 
 ---
 
-## 15. Vorhandene Kontakte übernehmen und exportieren
+## 15. Chat unter vier Augen
+
+Mit jedem verbundenen Kontakt kannst du schreiben. Dieser Chat ist besonders sicher, denn er
+findet nur zwischen zwei Geräten statt, deinem und dem der anderen Person:
+
+- **Direkt von Gerät zu Gerät.** Eure Nachrichten laufen nicht über unseren Server, auch nicht
+  verschlüsselt.
+- **Nur eure zwei Geräte können sie lesen.** Für jede Verbindung handeln sie einen neuen Schlüssel aus.
+- **Keine Kopie anderswo.** Der Chat steht nicht in deiner Sicherung, nicht bei deinen Vertrauten
+  und nicht auf deinen anderen Geräten.
+
+### Schreiben
+
+1. Tippe unten auf **Chat** und wähle eine Person, oder öffne einen Kontakt und tippe auf
+   **Sicherer Chat**.
+2. Schreib deine Nachricht und tippe auf den orangen Pfeil. Am Rechner sendet die Eingabetaste,
+   mit Umschalt und Eingabe beginnst du eine neue Zeile.
+
+Unter deiner Nachricht steht **Angekommen**, sobald das andere Gerät sie gespeichert hat. Ob sie
+gelesen wurde, zeigt die App nicht an. Neue Nachrichten erkennst du an der Zahl beim Bereich **Chat**.
+
+### Wenn die andere Person nicht da ist
+
+Ihr müsst beide die App offen haben, damit Nachrichten ankommen. Das ist der Preis dafür, dass kein
+Server dazwischen liegt. Schreiben kannst du trotzdem jederzeit: Die Nachricht wartet auf deinem
+Gerät und geht von selbst hinaus. Eine Meldung bei geschlossener App gibt es nicht. Für Eiliges
+ruf lieber an.
+
+### Die Sicherheitszahl
+
+Ein Tipp auf das Schloss oben rechts zeigt eure **Sicherheitszahl**. Vergleicht sie, wenn ihr euch
+seht oder telefoniert. Ist sie auf beiden Geräten gleich, sitzt niemand dazwischen.
+
+### Gut zu wissen
+
+- Beide brauchen die App ab Version 0.13.
+- Jede Nachricht geht an genau ein Gerät. Nutzt die andere Person mehrere, ist es das, das sie zuletzt
+  benutzt hat. Der Chat erscheint auch nur dort.
+- Über das Schloss kannst du den **Chat löschen**. Er verschwindet von deinem Gerät, bei der anderen
+  Person bleibt er stehen.
+- Je Kontakt bleiben die letzten 2.000 Nachrichten erhalten.
+- Wer eins der entsperrten Geräte in der Hand hält, kann den Chat dort lesen. Schütze dein Gerät
+  mit einer Sperre.
+
+---
+
+## 16. Vorhandene Kontakte übernehmen und exportieren
 
 ### Übernehmen
 
@@ -488,7 +536,7 @@ Kontaktdatei (vCard) oder JSON, auf Wunsch nur bestimmte Tags.
 
 ---
 
-## 16. Mehrere eigene Geräte
+## 17. Mehrere eigene Geräte
 
 Dasselbe Adressbuch auf Handy und Rechner:
 
@@ -506,7 +554,7 @@ nach.
 
 ---
 
-## 17. Daten sichern und wiederherstellen
+## 18. Daten sichern und wiederherstellen
 
 **Dein Adressbuch liegt nur auf deinen eigenen Geräten.** Geht das einzige Gerät verloren
 oder löschst du die Browserdaten, ist es weg. Deshalb:
@@ -526,7 +574,7 @@ auswählen, Passwort eingeben. Deine Kontakte verbinden sich danach von selbst w
 
 ---
 
-## 18. Wiederherstellung über Vertraute
+## 19. Wiederherstellung über Vertraute
 
 Zusätzlich zur Sicherungsdatei kannst du Menschen, denen du vertraust, zu deiner Absicherung
 machen: **Mehr → Wiederherstellung über Vertraute**. Du wählst zwei bis sieben verbundene
@@ -549,7 +597,7 @@ die richtige Person danach fragt. Ruf an oder sprich persönlich mit ihr.
 
 ---
 
-## 19. Einstellungen
+## 20. Einstellungen
 
 Unter **Mehr** findest du außerdem:
 
@@ -562,7 +610,7 @@ Unter **Mehr** findest du außerdem:
 
 ---
 
-## 20. Wenn etwas nicht klappt
+## 21. Wenn etwas nicht klappt
 
 ### Ein Kontakt lässt sich nicht verbinden
 
@@ -576,6 +624,12 @@ Unter **Mehr** findest du außerdem:
 
 Beim Kontakt steht „Gerade offline“ oder „Wartet auf Verbindung“? Die Änderung kommt an, sobald die andere Person
 die App öffnet. Ist das **Postfach** ausgeschaltet, müsst ihr beide gleichzeitig online sein.
+
+### Eine Chat-Nachricht bleibt bei „Wartet auf deinem Gerät“
+
+Das andere Gerät ist gerade nicht erreichbar. Die Nachricht geht hinaus, sobald ihr beide die App
+offen habt. Steht oben „Hat noch eine ältere App“, muss die andere Person zuerst aktualisieren.
+Kommt trotz offener App auf beiden Seiten nichts an, hilft **Mehr → Verbindung prüfen**.
 
 ### Die App zeigt noch die alte Fassung
 
@@ -595,7 +649,7 @@ https://github.com/neubuot/Adressbuch/issues entgegen.
 
 ---
 
-## 21. Was mit deinen Daten geschieht
+## 22. Was mit deinen Daten geschieht
 
 - **Deine Daten liegen nur auf deinen eigenen Geräten.** Es gibt keinen zentralen Speicher
   und kein Konto.
@@ -603,13 +657,14 @@ https://github.com/neubuot/Adressbuch/issues entgegen.
 - Deine Notizen, Tags und „Zuletzt gesprochen am“ gehen nie an andere.
 - Der Server vermittelt nur den Verbindungsaufbau. Im **Postfach** liegen Änderungen
   verschlüsselt, der Server kann sie nicht lesen.
+- Chats gehen nur direkt von Gerät zu Gerät. Der Server erhält sie nicht, auch nicht verschlüsselt.
 - Von einem Handschlag sieht der Server nur eine Prüfsumme. Sie verrät nichts über den Inhalt.
 - Bei Links (Karte, Listen, Anschriften) gilt: Wer den Link hat, kann ihn öffnen. Gib ihn
   nur an die Menschen, für die er gedacht ist.
 
 ---
 
-## 22. Häufige Fragen
+## 23. Häufige Fragen
 
 **Brauche ich ein Konto oder ein Passwort?**
 Nein. Ein Passwort brauchst du nur für die Sicherungsdatei.
