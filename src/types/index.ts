@@ -559,6 +559,8 @@ export interface RecoverAskMessage {
 /** Zwei schon Verbundene treffen sich im Raum einer Einladung: Wer von ihnen lädt ein? */
 export interface InviteRoleMessage {
   type: 'INVITE_ROLE';
+  /** Raum der Einladung: Eine Rolle gilt nur für diese */
+  room: string;
   role: 'host' | 'guest';
 }
 

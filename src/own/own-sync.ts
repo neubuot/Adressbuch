@@ -93,16 +93,14 @@ export class OwnSync {
     if (this.stopped || !this.accepted || this.receiving) return;
     const [next, message] = store.ownSyncOut(this.syncState);
     this.syncState = next;
-    if (!message) {
-      // Nichts mehr zu senden und nichts mehr offen: beide Stände sind gleich
-      const theirs = this.syncState.theirHeads;
-      const mine = Automerge.getHeads(store.getDoc() as Automerge.Doc<unknown>);
-      if (theirs && theirs.length === mine.length && theirs.every((head) => mine.includes(head))) {
-        this.setState('synced');
-      }
-      return;
-    }
-    this.setState('connecting');
+    // Beide Stände können schon gleich sein, obwohl noch eine Nachricht hinausgeht.
+    // Auf sie kommt keine Antwort mehr, also hier entscheiden und nicht erst danach.
+    const theirs = this.syncState.theirHeads;
+    const mine = Automerge.getHeads(store.getDoc() as Automerge.Doc<unknown>);
+    const equal = !!theirs && theirs.length === mine.length && theirs.every((head) => mine.includes(head));
+    if (equal) this.setState('synced');
+    else if (message) this.setState('connecting');
+    if (!message) return;
     const parts = splitText(toBase64(message));
     parts.forEach((data, seq) => this.send({ type: 'OWN_SYNC', seq, total: parts.length, data }));
   }

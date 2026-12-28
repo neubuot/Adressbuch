@@ -68,7 +68,7 @@ export interface SyncHost {
   /** Die einladende Seite hat abgelehnt */
   onRefused(sessionId: string): Promise<void>;
   /** Die Gegenseite nennt ihre Rolle bei der Einladung, in deren Raum sich beide treffen */
-  onInviteRole(sessionId: string, role: InviteRole): void;
+  onInviteRole(sessionId: string, role: InviteRole, room: string): void;
   /** Die Gegenseite führt diesen Kontakt ebenfalls */
   onConfirmed(sessionId: string): void;
   /** Wird aufgerufen, wenn die Verbindung abgewiesen wurde */
@@ -167,9 +167,14 @@ export class SyncController {
     if (!this.ready && this.remoteRole === 'guest' && this.localRole !== 'guest') this.peerConnection.send({ type: 'REFUSED' });
   }
 
+  /** Fassungen, die Nachfragen beantworten, nennen auch ihre Rolle */
+  knowsRoles(): boolean {
+    return this.answersPing;
+  }
+
   /** Nennt die eigene Rolle über eine Verbindung, die schon vor der Einladung stand */
-  sendInviteRole(role: InviteRole): void {
-    if (this.ready) this.peerConnection.send({ type: 'INVITE_ROLE', role });
+  sendInviteRole(role: InviteRole, room: string): void {
+    if (this.ready) this.peerConnection.send({ type: 'INVITE_ROLE', role, room });
   }
 
   /** Startet den Ablauf, sobald die direkte Verbindung steht */
@@ -210,7 +215,9 @@ export class SyncController {
         }
         break;
       case 'INVITE_ROLE':
-        if (this.ready && (message.role === 'host' || message.role === 'guest')) this.host.onInviteRole(this.sessionId, message.role);
+        if (this.ready && (message.role === 'host' || message.role === 'guest') && typeof message.room === 'string') {
+          this.host.onInviteRole(this.sessionId, message.role, message.room);
+        }
         break;
       case 'PATCH':
         await this.handlePatch(message.schemaVersion, message.fields, message.until, message.keep, message.at);
