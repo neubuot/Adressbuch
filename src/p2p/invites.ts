@@ -2,10 +2,14 @@
  * Einladungen, die auch gelten, wenn nicht beide gleichzeitig da sind.
  *
  * Der Einladungslink trägt neben dem kurzen Code ein zufälliges Geheimnis
- * (128 Bit, hinter dem #, erreicht keinen Server). Daraus entstehen
+ * (128 Bit, hinter dem #, erreicht keinen Server) und die Kurzform des
+ * Schlüssels, der einlädt. So kann sich niemand, an den der Link gerät, als
+ * die einladende Person ausgeben. Aus dem Geheimnis entstehen
  *   - ein Raum bei der Vermittlung, in dem sich beide Geräte direkt finden,
  *   - ein Fach mit dem Angebot: wer einlädt, signiert mit dessen Geräteschlüssel,
- *   - ein Fach für die Zusage der eingeladenen Person, von ihr signiert.
+ *   - ein Fach für die Zusage der eingeladenen Person, von ihr signiert,
+ *   - ein Nachweis für den direkten Weg: Wer nur den Raum kennt, etwa der
+ *     Dienst, wird darüber nicht zum Kontakt.
  * So erfahren beide den Schlüssel des anderen, auch wenn einer die App
  * inzwischen geschlossen hat oder das Netz keinen direkten Weg zulässt.
  * Die Karten laufen danach wie immer: direkt oder über das Postfach.
@@ -19,17 +23,23 @@ import { deriveSealedSlot, isKeyTag, isSecret, openSigned, sealSigned, type BoxR
 import type { KeyPair } from '../utils/crypto';
 
 const STORE_KEY = 'adressbuch.einladungen';
+/** Angebote, die beim Dienst noch zu schließen sind */
+const CLOSING_KEY = 'adressbuch.einladungen.schliessen';
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** Nur gezeigt, nicht verschickt: Wer gescannt hat, braucht etwas Zeit für den ersten Start */
 export const INVITE_SHOWN_MS = 60 * 60 * 1000;
-/** Mehr offene Einladungen merkt sich ein Gerät nicht; die ältesten fallen weg */
-export const MAX_INVITES = 20;
+/** So lange wird nach Ablauf noch nach einer rechtzeitig gegebenen Zusage gesehen */
+export const ANSWER_GRACE_MS = 30 * 24 * 60 * 60 * 1000;
+/** Mehr offene Einladungen merkt sich ein Gerät nicht; nur gezeigte und alte fallen zuerst weg */
+export const MAX_INVITES = 40;
 
 /** Eine offene Einladung, so wie sie dieses Gerät aufbewahrt */
 export interface OpenInvite {
   /** Kurzer Code im Link; er allein gilt nur, solange die Seite offen ist */
   code: string;
   secret: string;
+  /** Kurzform des eigenen Schlüssels; steht im Link */
+  tag: string;
   /** Freigabe für die Person, die annimmt */
   fields: string[];
   /** Importierter Eintrag, der in die Verbindung übergehen soll */
@@ -53,6 +63,7 @@ function isOpenInvite(value: unknown): value is OpenInvite {
     !!item &&
     typeof item === 'object' &&
     isSecret(item.secret) &&
+    isKeyTag(item.tag) &&
     typeof item.code === 'string' &&
     Array.isArray(item.fields) &&
     item.fields.every((field) => typeof field === 'string') &&
@@ -61,21 +72,31 @@ function isOpenInvite(value: unknown): value is OpenInvite {
   );
 }
 
-/** Die offenen Einladungen dieses Geräts, die neueste zuerst; abgelaufene fehlen */
-export function loadInvites(now: number = Date.now()): OpenInvite[] {
+/** Alle Einladungen, zu denen noch eine Zusage eintreffen kann, auch abgelaufene */
+export function loadAwaited(now: number = Date.now()): OpenInvite[] {
   try {
     const parsed: unknown = JSON.parse(localStorage.getItem(STORE_KEY) || '[]');
     if (!Array.isArray(parsed)) return [];
-    return parsed.filter(isOpenInvite).filter((item) => item.expires > now);
+    return parsed
+      .filter(isOpenInvite)
+      .filter((item) => item.expires + ANSWER_GRACE_MS > now);
   } catch {
     return [];
   }
 }
 
+/** Die offenen Einladungen dieses Geräts, die neueste zuerst; abgelaufene fehlen */
+export function loadInvites(now: number = Date.now()): OpenInvite[] {
+  return loadAwaited(now).filter((item) => item.expires > now);
+}
+
 function saveInvites(invites: OpenInvite[]): void {
+  const kept = new Set(
+    [...invites].sort((a, b) => Number(!!b.shared) - Number(!!a.shared) || b.createdAt - a.createdAt).slice(0, MAX_INVITES)
+  );
   try {
     if (invites.length === 0) localStorage.removeItem(STORE_KEY);
-    else localStorage.setItem(STORE_KEY, JSON.stringify(invites.slice(0, MAX_INVITES)));
+    else localStorage.setItem(STORE_KEY, JSON.stringify(invites.filter((item) => kept.has(item))));
   } catch {
     // Ohne Speicher gilt die Einladung nur, solange die App offen ist
   }
@@ -83,21 +104,69 @@ function saveInvites(invites: OpenInvite[]): void {
 
 /** Legt eine Einladung ab oder ändert sie */
 export function putInvite(invite: OpenInvite): void {
-  saveInvites([invite, ...loadInvites().filter((item) => item.secret !== invite.secret)].sort((a, b) => b.createdAt - a.createdAt));
+  saveInvites([invite, ...loadAwaited().filter((item) => item.secret !== invite.secret)].sort((a, b) => b.createdAt - a.createdAt));
 }
 
-/** Ändert eine noch offene Einladung; eine inzwischen verbrauchte entsteht dadurch nicht neu */
+/** Ändert eine Einladung; eine inzwischen verbrauchte entsteht dadurch nicht neu */
 export function patchInvite(secret: string, change: Partial<OpenInvite>): void {
-  saveInvites(loadInvites().map((item) => (item.secret === secret ? { ...item, ...change } : item)));
+  saveInvites(loadAwaited().map((item) => (item.secret === secret ? { ...item, ...change } : item)));
 }
 
 export function dropInvite(secret: string): void {
-  saveInvites(loadInvites().filter((item) => item.secret !== secret));
+  saveInvites(loadAwaited().filter((item) => item.secret !== secret));
+}
+
+/** Ein Angebot, das beim Dienst noch zu schließen ist. `direct`: Die Einladung gilt weiter, aber nur direkt. */
+export interface ClosingOffer {
+  secret: string;
+  direct?: boolean;
+}
+
+export function loadClosing(): ClosingOffer[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(CLOSING_KEY) || '[]');
+    return Array.isArray(parsed) ? (parsed as ClosingOffer[]).filter((item) => isSecret(item?.secret)) : [];
+  } catch {
+    return [];
+  }
+}
+
+function saveClosing(items: ClosingOffer[]): void {
+  try {
+    if (items.length === 0) localStorage.removeItem(CLOSING_KEY);
+    else localStorage.setItem(CLOSING_KEY, JSON.stringify(items.slice(-MAX_INVITES)));
+  } catch {
+    // Dann verfällt das Angebot mit seiner Frist
+  }
+}
+
+/** Merkt ein Angebot zum Schließen vor; erledigt wird es, sobald der Dienst erreichbar ist */
+export function addClosing(secret: string, direct = false): void {
+  saveClosing([...loadClosing().filter((item) => item.secret !== secret), { secret, ...(direct ? { direct } : {}) }]);
+}
+
+export function dropClosing(secret: string): void {
+  saveClosing(loadClosing().filter((item) => item.secret !== secret));
+}
+
+/** Das Adressbuch wird ersetzt: Verschickte Einladungen sollen niemandem mehr eine Verbindung vorspiegeln */
+export function abandonInvites(): void {
+  for (const invite of loadInvites()) if (invite.posted !== undefined) addClosing(invite.secret);
+  saveInvites([]);
 }
 
 /** Raum bei der Vermittlung, in dem sich beide über den Link finden */
 export async function inviteRoom(secret: string): Promise<string> {
   return (await deriveSealedSlot(secret, 'einladung|raum')).slot;
+}
+
+/** Nachweis, dass jemand den Link kennt, gebunden an genau diese Leitung und beide Schlüssel */
+export async function inviteProof(secret: string, text: string): Promise<string> {
+  const encoder = new TextEncoder();
+  const { slot } = await deriveSealedSlot(secret, 'einladung|nachweis');
+  const key = await crypto.subtle.importKey('raw', encoder.encode(slot), { name: 'HMAC', hash: 'SHA-256' }, false, ['sign']);
+  const mac = new Uint8Array(await crypto.subtle.sign('HMAC', key, encoder.encode(text)));
+  return Array.from(mac, (byte) => byte.toString(16).padStart(2, '0')).join('');
 }
 
 const offerSlot = (secret: string) => deriveSealedSlot(secret, 'einladung|angebot');
@@ -114,23 +183,30 @@ export async function postOffer(request: BoxRequest, keyPair: KeyPair, invite: O
   return !!(await request({ put: { [target.slot]: data } })).put[target.slot];
 }
 
-/** Macht das Angebot ungültig: angenommen oder zurückgezogen */
-export async function closeOffer(request: BoxRequest, keyPair: KeyPair, secret: string): Promise<void> {
+/** Macht das Angebot ungültig: angenommen oder zurückgezogen. `direct`: Es geht nur noch direkt. */
+export async function closeOffer(request: BoxRequest, keyPair: KeyPair, { secret, direct }: ClosingOffer): Promise<void> {
   const target = await offerSlot(secret);
-  await request({ put: { [target.slot]: await sealSigned(target, keyPair, { t: 'aus', at: Date.now() }) } });
+  const data = await sealSigned(target, keyPair, { t: direct ? 'direkt' : 'aus', at: Date.now() });
+  if (!(await request({ put: { [target.slot]: data } })).put[target.slot]) throw new Error('Das Angebot wurde nicht geschlossen');
 }
 
 /** Was die eingeladene Person über die Einladung erfährt */
 export type InviteLookup =
   | { status: 'open'; name: string; publicKey: string; tag: string }
   /** Schon benutzt oder zurückgezogen */
-  | { status: 'closed' }
+  | { status: 'closed'; publicKey: string }
   | { status: 'expired'; name: string }
   /** Nichts hinterlegt: Dann geht es nur, wenn beide die App offen haben */
   | { status: 'missing' }
   | { status: 'unreachable' };
 
-export async function lookupInvite(request: BoxRequest, secret: string, now: number = Date.now()): Promise<InviteLookup> {
+/** Geheimnis und Kurzform des Schlüssels aus dem Link */
+export interface InviteKey {
+  secret: string;
+  tag: string;
+}
+
+export async function lookupInvite(request: BoxRequest, { secret, tag }: InviteKey, now: number = Date.now()): Promise<InviteLookup> {
   let target;
   let data: string | undefined;
   try {
@@ -141,8 +217,9 @@ export async function lookupInvite(request: BoxRequest, secret: string, now: num
   }
   if (!data) return { status: 'missing' };
   const opened = await openSigned(target, data);
-  if (!opened) return { status: 'missing' };
-  if (opened.content.t === 'aus') return { status: 'closed' };
+  // Nur die Person, die der Link nennt, kann einladen oder die Einladung schließen
+  if (!opened || opened.tag !== tag) return { status: 'missing' };
+  if (opened.content.t === 'aus') return { status: 'closed', publicKey: opened.publicKey };
   if (opened.content.t !== 'einladung') return { status: 'missing' };
   const name = text(opened.content.name, 120);
   const expires = opened.content.expires;
@@ -181,32 +258,62 @@ export interface Acceptance {
   name: string;
 }
 
-/** Holt die Zusagen zu den eigenen Einladungen ab */
-export async function readAcceptances(request: BoxRequest, secrets: string[], ownTag: string, ownKey: string): Promise<Acceptance[]> {
-  const targets = await Promise.all(secrets.map(async (secret) => ({ secret, target: await acceptSlot(secret) })));
-  if (targets.length === 0) return [];
-  const answer = await request({ get: Object.fromEntries(targets.map(({ target }) => [target.slot, ''])) });
+/** Fächer je Anfrage; der Dienst nimmt nur eine begrenzte Zahl an */
+const SLOTS_PER_REQUEST = 40;
+
+/**
+ * Holt die Zusagen zu den eigenen Einladungen ab. `lost` nennt die, deren
+ * Angebot fehlt oder von jemand anderem überschrieben wurde.
+ */
+export async function readAcceptances(
+  request: BoxRequest,
+  secrets: string[],
+  ownTag: string,
+  ownKey: string
+): Promise<{ found: Acceptance[]; lost: string[] }> {
+  const targets = await Promise.all(
+    secrets.map(async (secret) => ({ secret, accept: await acceptSlot(secret), offer: await offerSlot(secret) }))
+  );
+  const slots = targets.flatMap(({ accept, offer }) => [accept.slot, offer.slot]);
+  const got: Record<string, { data: string }> = {};
+  for (let i = 0; i < slots.length; i += SLOTS_PER_REQUEST) {
+    const part = slots.slice(i, i + SLOTS_PER_REQUEST);
+    Object.assign(got, (await request({ get: Object.fromEntries(part.map((slot) => [slot, ''])) })).got);
+  }
   const found: Acceptance[] = [];
-  for (const { secret, target } of targets) {
-    const data = answer.got[target.slot]?.data;
-    const opened = data ? await openSigned(target, data) : null;
-    if (!opened || opened.content.t !== 'zusage' || !isKeyTag(opened.content.to) || opened.content.to !== ownTag) continue;
-    if (opened.publicKey === ownKey) continue;
+  const lost: string[] = [];
+  for (const { secret, accept, offer } of targets) {
+    const posted = got[offer.slot]?.data ? await openSigned(offer, got[offer.slot].data) : null;
+    if (posted?.tag !== ownTag) lost.push(secret);
+    const data = got[accept.slot]?.data;
+    const opened = data ? await openSigned(accept, data) : null;
+    if (!opened || opened.content.t !== 'zusage' || opened.content.to !== ownTag || opened.publicKey === ownKey) continue;
     found.push({ secret, publicKey: opened.publicKey, name: text(opened.content.name, 120) });
   }
-  return found;
+  return { found, lost };
+}
+
+/** Der Teil des Links, der ohne gleichzeitige Anwesenheit verbindet */
+export function inviteToken({ secret, tag }: InviteKey): string {
+  return `${secret}.${tag}`;
+}
+
+export interface Invitation {
+  code: string;
+  /** Fehlt beim kurzen Code und bei Links älterer Fassungen */
+  key?: InviteKey;
 }
 
 /**
  * Liest eine Einladung aus einem Link, einem gescannten QR-Code oder einem
  * eingetippten Code. null, wenn nichts davon zu erkennen ist.
  */
-export function parseInvite(input: string): { code: string; secret?: string } | null {
+export function parseInvite(input: string): Invitation | null {
   const trimmed = input.trim();
-  const link = trimmed.match(/verbinden\/([A-Za-z0-9]{4}-?[A-Za-z0-9]{4})(?:\/([A-Za-z0-9_-]{22}))?(?![A-Za-z0-9_-])/);
+  const link = trimmed.match(/verbinden\/([A-Za-z0-9]{4}-?[A-Za-z0-9]{4})(?![A-Za-z0-9-])(?:\/([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{22})(?![A-Za-z0-9_-]))?/);
   if (link) {
     const code = link[1].replace('-', '').toUpperCase();
-    return isSecret(link[2]) ? { code, secret: link[2] } : { code };
+    return link[2] ? { code, key: { secret: link[2], tag: link[3] } } : { code };
   }
   try {
     // ältere QR-Codes enthielten JSON mit dem Code

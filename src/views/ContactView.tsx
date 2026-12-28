@@ -342,7 +342,9 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
               ? 'Zu diesem Eintrag gibt es noch keine Angaben.'
               : connection.lastSyncAt
                 ? `${name} gibt dir im Moment keine Angaben frei.`
-                : `Die Angaben von ${name} kommen an, sobald ${name} die App das nächste Mal öffnet.`}
+                : isMailboxEnabled()
+                  ? `Die Angaben von ${name} kommen an, sobald ${name} die App das nächste Mal öffnet.`
+                  : `Die Angaben von ${name} kommen an, sobald ihr beide gleichzeitig die App offen habt.`}
           </p>
         )}
         {isLocal && (

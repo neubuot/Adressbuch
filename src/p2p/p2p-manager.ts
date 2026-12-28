@@ -32,10 +32,14 @@ import { createBoxRequest, createSecret, keyTag, type BoxRequest } from '../pub/
 import {
   INVITE_SHOWN_MS,
   INVITE_TTL_MS,
+  addClosing,
   closeOffer,
+  dropClosing,
   dropInvite,
   inviteRoom,
   isPosted,
+  loadAwaited,
+  loadClosing,
   loadInvites,
   lookupInvite,
   patchInvite,
@@ -43,6 +47,8 @@ import {
   postOffer,
   putInvite,
   readAcceptances,
+  type Invitation,
+  type InviteKey,
   type InviteLookup,
   type OpenInvite,
 } from './invites';
@@ -61,8 +67,13 @@ export interface P2PManagerConfig {
 
 /** Ereignisse für die Oberfläche */
 export type LinkEvent =
-  /** `direct` fehlt, wenn die Zusage über das Postfach kam und noch keine direkte Verbindung steht */
-  | { type: 'linked'; connectionId: string; isNew: boolean; viaInvite: boolean; viaIntro?: boolean; direct?: boolean }
+  /**
+   * `direct` fehlt, wenn die Zusage über das Postfach kam und noch keine
+   * direkte Verbindung steht. `current`: über die gerade angezeigte
+   * Einladung, nicht über eine früher verschickte. `hosted`: Die Einladung
+   * kam von diesem Gerät.
+   */
+  | { type: 'linked'; connectionId: string; isNew: boolean; viaInvite: boolean; viaIntro?: boolean; direct?: boolean; current?: boolean; hosted?: boolean }
   /** Die Gegenseite hat abgelehnt: Der Code war schon benutzt. Ein eben angelegter Kontakt ist wieder weg. */
   | { type: 'refused'; connectionId: string }
   /** Fortgang beim Verbinden über die offene Einladung (siehe getInviteState) */
@@ -122,11 +133,14 @@ interface Link {
   probing?: boolean;
   /** Kontakt, der über diese Verbindung gerade erst entstanden ist */
   fresh?: boolean;
+  /** Dient nur dem Koppeln oder einer Wiederherstellung */
+  dedicated?: boolean;
+  pubKey?: string;
 }
 
 type RecoveryContext =
   | { roomCode: string; role: 'seeker' }
-  | { roomCode: string; role: 'helper'; ownerId: string; served: boolean };
+  | { roomCode: string; role: 'helper'; ownerId: string; servedTo?: string };
 
 interface InviteContext {
   role: InviteRole;
@@ -138,26 +152,27 @@ interface InviteContext {
   fields: string[];
   /** Importierter Eintrag, der in diese Verbindung übergehen soll */
   mergeLocalId?: string;
-  /** Bei einem Link: Nur mit diesem Schlüssel wird verbunden */
-  hostKey?: string;
+  /** Bei einem Link: Nur wer diesen Schlüssel hat, lädt ein */
+  hostTag?: string;
   /** Kontakt, der durch die hinterlegte Zusage schon entstanden ist */
   added?: string;
   /** Versuche, die am direkten Weg gescheitert sind */
   failures: number;
   /** Geht mit dieser Gegenseite nicht: andere App-Fassung oder Einladung schon benutzt */
-  problem?: 'incompatible' | 'refused';
+  problem?: InviteProblem;
+  /** Warum es gerade nur direkt geht */
+  note?: InviteNote;
+  /** Versuche, die Zusage zu hinterlegen */
+  tries?: number;
+  accepting?: boolean;
 }
 
-/** Fortgang der offenen Einladung für die Anzeige */
-export type InviteState = 'waiting' | 'connecting' | 'blocked' | 'incompatible' | 'refused';
+export type InviteProblem = 'incompatible' | 'refused' | 'own' | 'closed' | 'expired';
+/** `code` kurzer Code, `missing` nichts hinterlegt, `unreachable` Dienst antwortet nicht, `off` eigenes Postfach aus */
+export type InviteNote = 'code' | 'missing' | 'unreachable' | 'off';
 
-/** Ergebnis, wenn jemand eine Einladung annimmt */
-export type AcceptResult =
-  /** Zusage hinterlegt, der Kontakt ist angelegt */
-  | { status: 'added'; connectionId: string }
-  /** Es geht nur direkt: Beide müssen die App offen haben */
-  | { status: 'direct'; reason: 'code' | 'missing' | 'unreachable' | 'off' }
-  | { status: 'own' | 'closed' | 'expired' };
+/** Fortgang der offenen Einladung für die Anzeige */
+export type InviteState = 'waiting' | 'connecting' | 'blocked' | InviteProblem;
 
 const CONNECT_TIMEOUT_MS = 20000;
 /** So lange darf es nach dem Aufbau dauern, bis sich die Gegenseite ausgewiesen hat */
@@ -177,6 +192,13 @@ const ANSWERS_FAST_MS = 5000;
 const ANSWERS_SLOW_MS = 60000;
 const WAKE_PAUSE_MS = 3000;
 const REACH_DELAY_MS = 400;
+/** Beginnt die andere Seite so lange nicht, obwohl sie da ist, macht dieses Gerät sich noch einmal bemerkbar */
+const NUDGE_AFTER_MS = 12000;
+/** Abstand, in dem eine Zusage nachgeholt wird, die noch nicht hinterlegt werden konnte */
+const ACCEPT_RETRY_MS = 4000;
+const MAX_ACCEPT_RETRY_MS = 20000;
+/** Eine offen gezeigte Einladung wird verlängert, bevor sie abläuft */
+const EXTEND_BEFORE_MS = 30 * 60 * 1000;
 
 export class P2PManager implements SyncHost {
   private signalingClient: SignalingClient | null = null;
@@ -201,7 +223,14 @@ export class P2PManager implements SyncHost {
   private keyPair: KeyPair | null = null;
   private boxRequest: BoxRequest | null = null;
   private answersTimer: number | null = null;
-  private answersBusy = false;
+  /** Einladungen, die gerade jemand bekommt oder bekommen hat: Geheimnisse */
+  private taken = new Set<string>();
+  private answersRun: Promise<void> | null = null;
+  private acceptTimer: number | null = null;
+  private localTag = '';
+  private nudges: Map<string, number> = new Map();
+  /** Räume, in die der Dienst dieses Gerät noch nicht gelassen hat */
+  private forcedRooms = new Set<string>();
   private lastAnswersAt = 0;
   private lastWake = 0;
   private reachTimer: number | null = null;
@@ -243,6 +272,7 @@ export class P2PManager implements SyncHost {
       this.localPubKey = keyPair.publicKey;
       this.localPrivateKey = keyPair.privateKey;
       this.localFingerprint = await createFingerprint(this.localPubKey);
+      this.localTag = await keyTag(keyPair.publicKey);
       this.keyPair = keyPair;
       try {
         this.ownRoom = await deriveOwnRoom(keyPair);
@@ -321,8 +351,10 @@ export class P2PManager implements SyncHost {
 
       signaling.onStatus((status) => {
         // Neue Leitung zum Dienst (z. B. anderes Netz): wieder mit kurzen Abständen beginnen
-        if (status === 'online') this.rejoinAttempts.clear();
-        else {
+        if (status === 'online') {
+          this.rejoinAttempts.clear();
+          void this.tryAccept();
+        } else {
           // Ohne den Dienst kommen begonnene Versuche nicht weiter; danach beginnen sie neu
           this.sessionRooms.clear();
           for (const link of Array.from(this.links.values())) {
@@ -419,6 +451,7 @@ export class P2PManager implements SyncHost {
     if (this.invite && this.invite.problem === undefined) this.invite.failures = 0;
     for (const link of Array.from(this.links.values())) void this.probeLink(link);
     void this.checkAnswers();
+    void this.tryAccept();
     this.updateReaches();
   };
 
@@ -452,8 +485,11 @@ export class P2PManager implements SyncHost {
     this.refused.clear();
     invite.failures = 0;
     invite.problem = undefined;
+    invite.tries = 0;
+    void this.tryAccept();
     for (const room of [invite.roomCode, invite.linkRoom]) {
       if (!room) continue;
+      this.signalingClient?.joinRoom(room);
       this.rejoinAttempts.delete(room);
       this.rejoinNow(room, true);
     }
@@ -469,31 +505,35 @@ export class P2PManager implements SyncHost {
    * dieses Gerät die App schließt: eine Stunde, nach dem Verschicken sieben
    * Tage. Der kurze Code gilt, bis endInvite aufgerufen wird.
    */
-  startInvite(fields: string[], mergeLocalId?: string): { code: string; secret: string } {
+  async startInvite(fields: string[], mergeLocalId?: string): Promise<{ code: string; key: InviteKey }> {
     this.endInvite();
+    this.refused.clear();
+    await this.prepared;
     const code = generateConnectionCode();
     const now = Date.now();
-    const invite: OpenInvite = {
+    const record: OpenInvite = {
       code,
       secret: createSecret(),
+      tag: this.localTag,
       fields: [...fields],
       ...(mergeLocalId ? { mergeLocalId } : {}),
       createdAt: now,
       expires: now + INVITE_SHOWN_MS,
     };
-    putInvite(invite);
-    this.invite = { role: 'host', roomCode: code, secret: invite.secret, fields: [...fields], mergeLocalId, failures: 0 };
+    putInvite(record);
+    this.endInvite();
+    this.invite = { role: 'host', roomCode: code, secret: record.secret, fields: [...fields], mergeLocalId, failures: 0 };
     this.signalingClient?.joinRoom(code);
-    void this.standBy(invite.secret);
-    return { code, secret: invite.secret };
+    void this.standBy(record.secret);
+    return { code, key: { secret: record.secret, tag: record.tag } };
   }
 
-  /** Der Link wurde weitergegeben: Die Einladung bleibt offen, wenn die Ansicht schließt */
+  /** Der Link wurde weitergegeben: Ab jetzt gilt er sieben Tage, auch wenn die Ansicht schließt */
   markInviteShared(): void {
     const secret = this.invite?.secret;
-    const invite = loadInvites().find((item) => item.secret === secret);
+    const invite = loadAwaited().find((item) => item.secret === secret);
     if (!invite || invite.shared) return;
-    patchInvite(invite.secret, { shared: true, expires: invite.createdAt + INVITE_TTL_MS });
+    patchInvite(invite.secret, { shared: true, expires: Date.now() + INVITE_TTL_MS });
     void this.checkAnswers();
     this.emit({ type: 'invite' });
   }
@@ -508,23 +548,89 @@ export class P2PManager implements SyncHost {
     return loadInvites().filter((invite) => invite.shared);
   }
 
-  /** Zieht eine Einladung zurück oder schließt sie, weil sie angenommen wurde */
-  async cancelInvite(secret: string): Promise<void> {
-    const posted = loadInvites().find((invite) => invite.secret === secret)?.posted;
+  /**
+   * Zieht eine Einladung zurück. `accepted`: Jemand hatte sie schon
+   * angenommen. `later`: Der Dienst ist nicht erreichbar, der Link wird
+   * gesperrt, sobald es wieder geht.
+   */
+  async withdrawInvite(secret: string): Promise<'done' | 'accepted' | 'later'> {
+    await this.checkAnswers();
+    if (!loadAwaited().some((invite) => invite.secret === secret)) return 'accepted';
+    await this.cancelInvite(secret);
+    return loadClosing().some((item) => item.secret === secret) ? 'later' : 'done';
+  }
+
+  /** Schließt eine Einladung: angenommen oder zurückgezogen */
+  private async cancelInvite(secret: string, acceptedKey?: string): Promise<void> {
+    if (loadAwaited().find((invite) => invite.secret === secret)?.posted !== undefined) addClosing(secret);
     dropInvite(secret);
-    for (const [room, held] of Array.from(this.standingRooms)) {
-      if (held !== secret) continue;
-      this.standingRooms.delete(room);
-      this.signalingClient?.leaveRoom(room);
-    }
+    for (const [room, held] of Array.from(this.standingRooms)) if (held === secret) this.leaveStanding(room, acceptedKey);
+    // Damit gilt auch der kurze Code nicht mehr: Eine Einladung ist für genau eine Person
+    if (this.invite?.role === 'host' && this.invite.secret === secret) this.endInvite(acceptedKey);
     this.emit({ type: 'invite' });
-    if (!posted || !this.boxRequest || !this.keyPair) return;
-    try {
-      await closeOffer(this.boxRequest, this.keyPair, secret);
-    } catch (error) {
-      // Ohne diese Notiz verfällt das Angebot nach sieben Tagen; angenommen wird es hier nicht mehr
-      console.warn('Einladung ließ sich beim Dienst nicht schließen', error);
+    await this.closeOffers();
+  }
+
+  private leaveStanding(room: string, acceptedKey?: string): void {
+    this.standingRooms.delete(room);
+    // Die offene Ansicht wartet vielleicht noch in diesem Raum
+    if (this.invite?.linkRoom !== room) this.leaveInviteRoom(room, acceptedKey);
+  }
+
+  /** Verlässt einen Raum und bricht ab, was darüber gerade erst entstand */
+  private leaveInviteRoom(room: string, acceptedKey?: string): void {
+    this.signalingClient?.leaveRoom(room);
+    for (const [sessionId, rooms] of Array.from(this.sessionRooms)) {
+      if (!rooms.has(room)) continue;
+      this.forgetSession(sessionId, room);
+      const link = this.links.get(sessionId);
+      if (!link || link.settled) continue;
+      if (!link.connected) this.dropLink(link);
+      else {
+        // Wer schon verbunden ist und noch wartet, soll erfahren, dass die Einladung vergeben ist
+        link.controller.sendRefusal(acceptedKey);
+        window.setTimeout(() => {
+          if (!link.settled) this.dropLink(link);
+        }, REJECT_DELAY_MS);
+      }
     }
+  }
+
+  /** Beendet einen Versuch. In einem anderen gemeinsamen Raum beginnt danach ein neuer. */
+  private dropLink(link: Link): void {
+    if (this.links.get(link.sessionId) !== link) return;
+    this.teardown(link.sessionId, false);
+    window.setTimeout(() => this.ensureLink(link.sessionId), 300);
+  }
+
+  /** Schließt Angebote, bei denen es bisher nicht gelang */
+  private async closeOffers(): Promise<void> {
+    if (!this.boxRequest || !this.keyPair) return;
+    for (const item of loadClosing()) {
+      try {
+        await closeOffer(this.boxRequest, this.keyPair, item);
+        dropClosing(item.secret);
+      } catch (error) {
+        console.warn('Einladung ließ sich beim Dienst noch nicht schließen', error);
+        return;
+      }
+    }
+  }
+
+  /** Postfach aus- oder eingeschaltet: Ohne Postfach gelten offene Einladungen nur noch direkt */
+  async mailboxSwitched(enabled: boolean): Promise<void> {
+    if (!enabled) {
+      await this.checkAnswers(true);
+      for (const invite of loadInvites()) {
+        if (invite.posted === undefined) continue;
+        patchInvite(invite.secret, { posted: undefined });
+        addClosing(invite.secret, true);
+      }
+      await this.closeOffers();
+    }
+    void this.checkAnswers();
+    void this.tryAccept();
+    this.emit({ type: 'invite' });
   }
 
   private async joinStandingInvites(): Promise<void> {
@@ -545,12 +651,14 @@ export class P2PManager implements SyncHost {
   private async postInvite(invite: OpenInvite): Promise<void> {
     if (!this.boxRequest || !this.keyPair || !isMailboxEnabled()) return;
     try {
+      dropClosing(invite.secret);
       if (!(await postOffer(this.boxRequest, this.keyPair, invite, this.ownName()))) return;
       patchInvite(invite.secret, { posted: invite.expires });
       this.emit({ type: 'invite' });
       // Inzwischen zurückgezogen: das eben abgelegte Angebot gleich wieder schließen
-      if (!loadInvites().some((item) => item.secret === invite.secret)) {
-        await closeOffer(this.boxRequest, this.keyPair, invite.secret);
+      if (!loadAwaited().some((item) => item.secret === invite.secret)) {
+        addClosing(invite.secret);
+        await this.closeOffers();
       }
     } catch (error) {
       console.warn('Einladung ließ sich noch nicht hinterlegen', error);
@@ -562,37 +670,49 @@ export class P2PManager implements SyncHost {
   }
 
   /** Sieht nach, ob jemand eine Einladung angenommen hat */
-  async checkAnswers(): Promise<void> {
-    if (this.answersBusy || this.destroyed || this.frozen || !this.boxRequest || !this.keyPair || !isMailboxEnabled()) return;
+  checkAnswers(evenIfOff = false): Promise<void> {
+    this.answersRun ??= this.collectAnswers(evenIfOff)
+      .catch((error) => console.warn('Zusagen ließen sich nicht abholen', error))
+      .finally(() => (this.answersRun = null));
+    return this.answersRun;
+  }
+
+  private async collectAnswers(evenIfOff: boolean): Promise<void> {
+    if (this.destroyed || this.frozen || !this.boxRequest || !this.keyPair) return;
     this.lastAnswersAt = Date.now();
-    const open = loadInvites();
-    const live = new Set(open.map((invite) => invite.secret));
+    await this.closeOffers();
+    this.extendShown();
+    const live = new Set(loadInvites().map((invite) => invite.secret));
     for (const [room, secret] of Array.from(this.standingRooms)) {
       // Abgelaufen oder in einem anderen Fenster angenommen
-      if (live.has(secret) || this.invite?.secret === secret) continue;
-      this.standingRooms.delete(room);
-      this.signalingClient?.leaveRoom(room);
+      if (!live.has(secret) && this.invite?.secret !== secret) this.leaveStanding(room);
     }
-    if (open.length === 0) return;
-    this.answersBusy = true;
-    try {
-      for (const invite of open) if (!isPosted(invite)) await this.postInvite(invite);
-      const secrets = loadInvites().filter((invite) => invite.posted !== undefined).map((invite) => invite.secret);
-      const tag = await keyTag(this.localPubKey);
-      for (const answer of await readAcceptances(this.boxRequest, secrets, tag, this.localPubKey)) {
-        const invite = loadInvites().find((item) => item.secret === answer.secret);
-        if (!invite || this.destroyed || this.frozen) continue;
-        const connectionId = await createFingerprint(answer.publicKey);
-        const isNew = await this.addInvited(connectionId, answer.publicKey, invite, answer.name);
-        await this.cancelInvite(answer.secret);
-        this.emit({ type: 'linked', connectionId, isNew, viaInvite: true });
-        void getMailbox()?.sync();
-      }
-    } catch (error) {
-      console.warn('Zusagen ließen sich nicht abholen', error);
-    } finally {
-      this.answersBusy = false;
+    if (!isMailboxEnabled() && !evenIfOff) return;
+    for (const invite of loadInvites()) if (!isPosted(invite)) await this.postInvite(invite);
+    const secrets = loadAwaited().filter((invite) => invite.posted !== undefined).map((invite) => invite.secret);
+    if (secrets.length === 0) return;
+    const { found, lost } = await readAcceptances(this.boxRequest, secrets, this.localTag, this.localPubKey);
+    for (const answer of found) {
+      const connectionId = await createFingerprint(answer.publicKey);
+      const invite = loadAwaited().find((item) => item.secret === answer.secret);
+      if (!invite || this.destroyed || this.frozen || this.taken.has(answer.secret)) continue;
+      this.taken.add(answer.secret);
+      const current = this.invite?.secret === answer.secret;
+      const isNew = await this.addInvited(connectionId, answer.publicKey, invite, answer.name);
+      await this.cancelInvite(answer.secret, answer.publicKey);
+      this.emit({ type: 'linked', connectionId, isNew, viaInvite: true, current, hosted: true });
+      void getMailbox()?.sync();
     }
+    // Fremd überschriebene Angebote legt der nächste Durchgang neu ab
+    for (const secret of lost) if (live.has(secret)) patchInvite(secret, { posted: undefined });
+  }
+
+  /** Solange der Code angezeigt wird, soll er nicht ablaufen */
+  private extendShown(): void {
+    if (this.invite?.role !== 'host') return;
+    const invite = loadAwaited().find((item) => item.secret === this.invite?.secret);
+    if (!invite || invite.shared || invite.expires - Date.now() > EXTEND_BEFORE_MS) return;
+    patchInvite(invite.secret, { expires: Date.now() + INVITE_SHOWN_MS });
   }
 
   /** Legt den Kontakt aus einer Einladung an. false: Es gab ihn schon. */
@@ -616,60 +736,107 @@ export class P2PManager implements SyncHost {
   }
 
   /** Was über eine Einladung bekannt ist, bevor man sie annimmt */
-  async lookupInvite(secret: string): Promise<InviteLookup | { status: 'own' }> {
+  async lookupInvite(key: InviteKey): Promise<InviteLookup | { status: 'own' } | { status: 'known'; connectionId: string }> {
     await this.prepared;
+    if (key.tag === this.localTag) return { status: 'own' };
     if (!this.boxRequest) return { status: 'unreachable' };
-    const found = await lookupInvite(this.boxRequest, secret);
-    return found.status === 'open' && found.publicKey === this.localPubKey ? { status: 'own' } : found;
+    const found = await lookupInvite(this.boxRequest, key);
+    if (found.status !== 'closed') return found;
+    // Wer den Link noch einmal antippt, nachdem es geklappt hat, soll keine Fehlermeldung sehen
+    const connectionId = await createFingerprint(found.publicKey);
+    const known = store.getDoc().connections[connectionId];
+    return known && known.kind !== 'local' ? { status: 'known', connectionId } : found;
   }
 
   /**
    * Nimmt eine Einladung an. Mit dem Link genügt es, dass die Zusage
-   * hinterlegt ist; mit dem kurzen Code geht es nur direkt.
+   * hinterlegt ist; mit dem kurzen Code geht es nur direkt. Wie es steht,
+   * sagen getInviteState und getInviteNote, dazu kommt jeweils ein Ereignis.
    */
-  async acceptInvite(code: string, fields: string[], mergeLocalId?: string, secret?: string): Promise<AcceptResult> {
+  acceptInvite({ code, key }: Invitation, fields: string[], mergeLocalId?: string): void {
     this.endInvite();
+    this.refused.clear();
     const invite: InviteContext = { role: 'guest', fields: [...fields], mergeLocalId, failures: 0 };
     this.invite = invite;
-    const roomCode = normalizeConnectionCode(code);
-    if (!secret) {
-      invite.roomCode = roomCode;
-      this.signalingClient?.joinRoom(roomCode);
-      return { status: 'direct', reason: 'code' };
+    if (!key) {
+      invite.roomCode = normalizeConnectionCode(code);
+      invite.note = 'code';
+      this.signalingClient?.joinRoom(invite.roomCode);
+      return;
     }
+    invite.secret = key.secret;
+    invite.hostTag = key.tag;
+    // Den direkten Weg nicht auf den Dienst warten lassen: Vielleicht ist die andere Person gerade da
+    void inviteRoom(key.secret).then((room) => {
+      if (this.invite !== invite || invite.problem) return;
+      invite.linkRoom = room;
+      this.signalingClient?.joinRoom(room);
+    });
+    void this.tryAccept();
+  }
 
-    invite.secret = secret;
-    await this.prepared;
-    const found = await this.lookupInvite(secret);
-    if (this.invite !== invite) return { status: 'closed' };
-    if (found.status === 'own' || found.status === 'closed' || found.status === 'expired') {
-      this.endInvite();
-      return { status: found.status };
-    }
-    if (found.status === 'open') invite.hostKey = found.publicKey;
-    const room = await inviteRoom(secret);
-    if (this.invite !== invite) return { status: 'closed' };
-    invite.linkRoom = room;
-    this.signalingClient?.joinRoom(room);
-    if (found.status !== 'open') return { status: 'direct', reason: found.status };
-    if (!this.boxRequest || !this.keyPair || !isMailboxEnabled()) return { status: 'direct', reason: 'off' };
-
+  /** Sieht nach dem Angebot und hinterlegt die Zusage; ohne Erfolg später noch einmal */
+  private async tryAccept(): Promise<void> {
+    const invite = this.invite;
+    if (!invite || invite.role !== 'guest' || !invite.secret || !invite.hostTag) return;
+    if (invite.added || invite.problem || invite.accepting) return;
+    if (this.acceptTimer !== null) clearTimeout(this.acceptTimer);
+    this.acceptTimer = null;
+    invite.accepting = true;
     try {
-      if ((await postAcceptance(this.boxRequest, this.keyPair, secret, found.tag, this.ownName())) === 'taken') {
-        if (this.invite === invite) this.endInvite();
-        return { status: 'closed' };
-      }
+      invite.note = await this.acceptByBox(invite, { secret: invite.secret, tag: invite.hostTag });
     } catch (error) {
       console.warn('Zusage ließ sich nicht hinterlegen', error);
-      return { status: 'direct', reason: 'unreachable' };
+      invite.note = 'unreachable';
+    } finally {
+      invite.accepting = false;
     }
+    if (this.invite !== invite) return;
+    this.emit({ type: 'invite' });
+    if (invite.added || invite.problem || (invite.note !== 'missing' && invite.note !== 'unreachable')) return;
+    invite.tries = (invite.tries ?? 0) + 1;
+    this.acceptTimer = window.setTimeout(() => {
+      this.acceptTimer = null;
+      void this.tryAccept();
+    }, Math.min(ACCEPT_RETRY_MS * invite.tries, MAX_ACCEPT_RETRY_MS));
+  }
+
+  private async acceptByBox(invite: InviteContext, key: InviteKey): Promise<InviteNote | undefined> {
+    const found = await this.lookupInvite(key);
+    // Inzwischen abgebrochen oder schon direkt verbunden
+    if (this.invite !== invite || invite.added) return undefined;
+    if (found.status === 'known') {
+      invite.added = found.connectionId;
+      this.emit({ type: 'linked', connectionId: found.connectionId, isNew: false, viaInvite: true, current: true, direct: isOnline(found.connectionId) });
+      return undefined;
+    }
+    if (found.status === 'own' || found.status === 'closed' || found.status === 'expired') {
+      this.stopInvite(invite, found.status);
+      return undefined;
+    }
+    if (found.status !== 'open') return found.status;
+    if (!this.boxRequest || !this.keyPair || !isMailboxEnabled()) return 'off';
+    if ((await postAcceptance(this.boxRequest, this.keyPair, key.secret, found.tag, this.ownName())) === 'taken') {
+      if (this.invite === invite && !invite.added) this.stopInvite(invite, 'closed');
+      return undefined;
+    }
+    // Ab hier gilt die Zusage: Der Kontakt entsteht auch, wenn die Ansicht gerade geschlossen wurde
     const connectionId = await createFingerprint(found.publicKey);
+    const already = invite.added === connectionId;
     const isNew = await this.addInvited(connectionId, found.publicKey, invite, found.name);
     invite.added = connectionId;
     invite.mergeLocalId = undefined;
-    this.emit({ type: 'linked', connectionId, isNew, viaInvite: true, direct: isOnline(connectionId) });
+    const current = this.invite === invite;
+    if (!already) this.emit({ type: 'linked', connectionId, isNew, viaInvite: true, current, direct: isOnline(connectionId) });
     void getMailbox()?.sync();
-    return { status: 'added', connectionId };
+    return undefined;
+  }
+
+  /** Mit dieser Einladung geht es nicht weiter: nicht länger warten, aber den Grund behalten */
+  private stopInvite(invite: InviteContext, problem: InviteProblem): void {
+    invite.problem = problem;
+    for (const room of [invite.roomCode, invite.linkRoom]) if (room) this.leaveInviteRoom(room);
+    this.emit({ type: 'invite' });
   }
 
   /** Ändert die Freigabe für den Kontakt, der über die offene Einladung entsteht */
@@ -683,22 +850,20 @@ export class P2PManager implements SyncHost {
    * Beendet das Verbinden in der Ansicht. Eine weitergegebene Einladung gilt
    * über ihren Link weiter, der kurze Code nicht.
    */
-  endInvite(): void {
+  endInvite(acceptedKey?: string): void {
     const invite = this.invite;
     if (!invite) return;
     this.invite = null;
     this.refused.clear();
-    const left = [invite.roomCode, invite.role === 'guest' ? invite.linkRoom : undefined].filter((room): room is string => !!room);
-    for (const room of left) {
-      this.signalingClient?.leaveRoom(room);
-      for (const [sessionId, rooms] of Array.from(this.sessionRooms)) {
-        if (!rooms.has(room)) continue;
-        this.forgetSession(sessionId, room);
-        // Ein halber Versuch über den alten Code stünde dem nächsten im Weg
-        const link = this.links.get(sessionId);
-        if (link && !link.settled && !this.sessionRooms.has(sessionId)) this.teardown(sessionId, false);
-      }
-    }
+    if (this.acceptTimer !== null) clearTimeout(this.acceptTimer);
+    this.acceptTimer = null;
+    if (invite.roomCode) this.leaveInviteRoom(invite.roomCode, acceptedKey);
+    if (invite.linkRoom && !this.standingRooms.has(invite.linkRoom)) this.leaveInviteRoom(invite.linkRoom, acceptedKey);
+  }
+
+  /** Warum es mit der angenommenen Einladung gerade nur direkt geht */
+  getInviteNote(): InviteNote | undefined {
+    return this.invite?.note;
   }
 
   /** Wie weit das Verbinden über die offene Einladung ist */
@@ -727,6 +892,11 @@ export class P2PManager implements SyncHost {
     return null;
   }
 
+  getInviteSecret(sessionId: string): string | undefined {
+    const invite = this.inviteOf(sessionId);
+    return invite?.role === 'guest' ? invite.secret : undefined;
+  }
+
   getInviteRole(sessionId: string): InviteRole | undefined {
     return this.inviteOf(sessionId)?.role;
   }
@@ -741,6 +911,7 @@ export class P2PManager implements SyncHost {
     const roomCode = code ? normalizeConnectionCode(code) : generateConnectionCode();
     if (this.recovery?.role === 'seeker' && this.recovery.roomCode === roomCode) return roomCode;
     this.endRecovery();
+    this.refused.clear();
     this.recovery = { roomCode, role: 'seeker' };
     this.signalingClient?.joinRoom(roomCode);
     return roomCode;
@@ -750,7 +921,8 @@ export class P2PManager implements SyncHost {
   helpRecovery(code: string, ownerId: string): void {
     this.endRecovery();
     const roomCode = normalizeConnectionCode(code);
-    this.recovery = { roomCode, role: 'helper', ownerId, served: false };
+    this.refused.clear();
+    this.recovery = { roomCode, role: 'helper', ownerId };
     this.signalingClient?.joinRoom(roomCode);
   }
 
@@ -780,14 +952,14 @@ export class P2PManager implements SyncHost {
     const recovery = this.recovery;
     const link = this.links.get(sessionId);
     if (!recovery || !link || recovery.role !== 'helper') return;
-    // Den Teil nur einmal und nur an eine Gegenstelle übergeben
-    if (recovery.served) return;
+    // Den Teil nur an eine Gegenstelle übergeben. Dieselbe darf nach einem Abriss noch einmal bitten.
+    if (recovery.servedTo && recovery.servedTo !== link.pubKey) return;
     const custody = await getCustody(recovery.ownerId);
     if (!custody) {
       this.emit({ type: 'recovery', phase: 'missing' });
       return;
     }
-    recovery.served = true;
+    recovery.servedTo = link.pubKey;
     const card = store.getDoc().myCard;
     const from = [card.firstName, card.lastName].map((part) => (part || '').trim()).filter(Boolean).join(' ');
     link.controller.sendRecoveryPiece(custody, from);
@@ -820,6 +992,7 @@ export class P2PManager implements SyncHost {
   startPairing(role: PairingRole, code?: string): string {
     this.endPairing();
     const roomCode = code ? normalizeConnectionCode(code) : generateConnectionCode();
+    this.refused.clear();
     this.pairing = { roomCode, role };
     this.signalingClient?.joinRoom(roomCode);
     return roomCode;
@@ -949,7 +1122,9 @@ export class P2PManager implements SyncHost {
     const existing = this.links.get(remoteSessionId);
     if (!existing) {
       this.ensureLink(remoteSessionId);
-    } else if (roomCode && (roomCode === this.pairing?.roomCode || roomCode === this.recovery?.roomCode)) {
+    } else if (existing.dedicated) {
+      // Das Koppeln oder die Wiederherstellung läuft schon über diese Verbindung
+    } else if (existing.connected && roomCode && (roomCode === this.pairing?.roomCode || roomCode === this.recovery?.roomCode)) {
       // Koppeln und Wiederherstellen brauchen eine eigene Verbindung, auch wenn schon eine steht
       this.teardown(remoteSessionId, false);
       this.ensureLink(remoteSessionId);
@@ -972,6 +1147,25 @@ export class P2PManager implements SyncHost {
     // Genau eine Seite beginnt: die mit der kleineren Sitzungs-ID.
     // So bauen nie beide gleichzeitig eine Verbindung zueinander auf.
     if (this.localSessionId < sessionId) this.createLink(sessionId, true, createNonce());
+    else this.expectOffer(sessionId);
+  }
+
+  /** Die andere Seite beginnt. Tut sie es nicht, das Gerät noch einmal ankündigen. */
+  private expectOffer(sessionId: string): void {
+    if (this.nudges.has(sessionId)) return;
+    const timer = window.setTimeout(() => {
+      this.nudges.delete(sessionId);
+      if (this.destroyed || this.links.has(sessionId) || this.isRefused(sessionId)) return;
+      const room = this.wantedRoom(sessionId);
+      if (room) this.scheduleRoomRejoin(room);
+    }, NUDGE_AFTER_MS);
+    this.nudges.set(sessionId, timer);
+  }
+
+  /** Hält ein Gerät eine Weile auf Abstand; danach wird es wieder versucht */
+  private refuse(sessionId: string): void {
+    this.refused.set(sessionId, Date.now());
+    window.setTimeout(() => this.ensureLink(sessionId), REFUSED_PAUSE_MS + 100);
   }
 
   private isRefused(sessionId: string): boolean {
@@ -1091,14 +1285,13 @@ export class P2PManager implements SyncHost {
     } else {
       const duringInvite = !!invite && invite === this.invite;
       if (duringInvite && blocked) invite.failures++;
-      if (this.pairing && this.sessionRooms.get(sessionId)?.has(this.pairing.roomCode)) {
+      // Nur wenn die Leitung nie stand, liegt es am Netz; sonst wurde schon „abgebrochen“ gemeldet
+      if (blocked && this.pairing && this.sessionRooms.get(sessionId)?.has(this.pairing.roomCode)) {
         this.emit({ type: 'pairing', phase: 'retrying' });
       }
       this.emit({ type: 'failed', duringInvite });
       if (duringInvite) this.emit({ type: 'invite' });
-      const rooms = this.sessionRooms.get(sessionId) ?? new Set(link.roomCode ? [link.roomCode] : []);
-      // Ein gemeinsamer Raum genügt für den neuen Versuch
-      const [room] = Array.from(rooms);
+      const room = this.wantedRoom(sessionId, link.roomCode);
       if (room && !this.isRefused(sessionId)) this.scheduleRoomRejoin(room);
     }
   }
@@ -1150,25 +1343,9 @@ export class P2PManager implements SyncHost {
     }, REACH_DELAY_MS);
   }
 
-  /** `force`: auch wenn gerade niemand im Raum fehlt, etwa weil der Dienst den Zutritt verweigert hat */
-  private scheduleRoomRejoin(roomCode: string, force = false): void {
-    if (this.rejoinTimers.has(roomCode)) return;
-    const attempt = (this.rejoinAttempts.get(roomCode) ?? 0) + 1;
-    this.rejoinAttempts.set(roomCode, attempt);
-    const inviting = !!this.invite && (this.invite.roomCode === roomCode || this.invite.linkRoom === roomCode);
-    const limit =
-      document.visibilityState === 'hidden' ? MAX_REJOIN_DELAY_MS : inviting ? MAX_REJOIN_INVITE_MS : MAX_REJOIN_VISIBLE_MS;
-    const delay = Math.min(2000 * Math.pow(2, attempt - 1), limit) * (0.75 + Math.random() * 0.5);
-
-    this.rejoinTimers.set(roomCode, window.setTimeout(() => this.rejoinNow(roomCode, force), delay));
-  }
-
-  private rejoinNow(roomCode: string, force = false): void {
-    const timer = this.rejoinTimers.get(roomCode);
-    if (timer !== undefined) clearTimeout(timer);
-    this.rejoinTimers.delete(roomCode);
-    if (this.destroyed || !this.signalingClient) return;
-    const stillWanted =
+  /** Hat es noch einen Grund, in diesem Raum zu sein? */
+  private isWanted(roomCode: string): boolean {
+    return (
       (!!this.invite && (this.invite.roomCode === roomCode || this.invite.linkRoom === roomCode)) ||
       this.standingRooms.has(roomCode) ||
       this.recovery?.roomCode === roomCode ||
@@ -1177,16 +1354,50 @@ export class P2PManager implements SyncHost {
       Array.from(this.persistentRooms.entries()).some(
         ([connectionId, code]) =>
           code === roomCode && (!!store.getDoc().connections[connectionId] || this.isAcceptedIntro(connectionId))
-      );
-    if (!stillWanted) return;
+      )
+    );
+  }
+
+  /** Ein gemeinsamer Raum genügt für den neuen Versuch; am besten der dauerhafte eines Kontakts */
+  private wantedRoom(sessionId: string, fallback?: string): string | undefined {
+    const rooms = Array.from(this.sessionRooms.get(sessionId) ?? (fallback ? [fallback] : [])).filter((room) => this.isWanted(room));
+    const lasting = new Set(this.persistentRooms.values());
+    return rooms.find((room) => lasting.has(room)) ?? rooms[0];
+  }
+
+  /** `force`: auch wenn gerade niemand im Raum fehlt, etwa weil der Dienst den Zutritt verweigert hat */
+  private scheduleRoomRejoin(roomCode: string, force = false): void {
+    if (force) this.forcedRooms.add(roomCode);
+    if (this.rejoinTimers.has(roomCode)) return;
+    const attempt = (this.rejoinAttempts.get(roomCode) ?? 0) + 1;
+    this.rejoinAttempts.set(roomCode, attempt);
+    const inviting = !!this.invite && (this.invite.roomCode === roomCode || this.invite.linkRoom === roomCode);
+    const limit =
+      document.visibilityState === 'hidden' ? MAX_REJOIN_DELAY_MS : inviting ? MAX_REJOIN_INVITE_MS : MAX_REJOIN_VISIBLE_MS;
+    const delay = Math.min(2000 * Math.pow(2, attempt - 1), limit) * (0.75 + Math.random() * 0.5);
+
+    this.rejoinTimers.set(roomCode, window.setTimeout(() => this.rejoinNow(roomCode), delay));
+  }
+
+  private rejoinNow(roomCode: string, force = false): void {
+    const timer = this.rejoinTimers.get(roomCode);
+    if (timer !== undefined) clearTimeout(timer);
+    this.rejoinTimers.delete(roomCode);
+    if (force) this.forcedRooms.add(roomCode);
+    if (this.destroyed || !this.signalingClient) return;
+    if (!this.isWanted(roomCode)) {
+      this.forcedRooms.delete(roomCode);
+      return;
+    }
     const present = Array.from(this.sessionRooms.entries()).filter(([, rooms]) => rooms.has(roomCode)).map(([id]) => id);
     // Ein Versuch läuft bereits, etwa weil die Gegenseite schneller war: nicht dazwischenfunken
     if (present.some((id) => this.links.has(id) && !this.links.get(id)!.connected)) {
-      this.rejoinTimers.set(roomCode, window.setTimeout(() => this.rejoinNow(roomCode, force), FRESH_LINK_MS));
+      this.rejoinTimers.set(roomCode, window.setTimeout(() => this.rejoinNow(roomCode), FRESH_LINK_MS));
       return;
     }
     // Alle im Raum sind verbunden oder schon gegangen: Wer zurückkommt, meldet sich von selbst
-    if (!force && present.every((id) => this.links.has(id))) return;
+    if (!this.forcedRooms.has(roomCode) && present.every((id) => this.links.has(id))) return;
+    this.forcedRooms.delete(roomCode);
     for (const sessionId of Array.from(this.sessionRooms.keys())) this.forgetSession(sessionId, roomCode);
     this.signalingClient.rejoinRoom(roomCode);
   }
@@ -1197,15 +1408,18 @@ export class P2PManager implements SyncHost {
     sessionId: string,
     connectionId: string,
     pubKey: string,
-    remoteRole?: InviteRole
+    remoteRole: InviteRole | undefined,
+    knows: (secret: string) => Promise<boolean>
   ): Promise<ContactDecision> {
     const recoveryLink = this.links.get(sessionId);
+    if (recoveryLink) recoveryLink.pubKey = pubKey;
 
     // Verbindung über den Code zum Koppeln: kein Kontakt, nur die Übergabe an genau ein Gerät
     const pairing = this.pairing;
     if (pairing && recoveryLink && this.roomsOf(sessionId).has(pairing.roomCode)) {
       if (pairing.sessionId && pairing.sessionId !== sessionId) return 'reject';
       pairing.sessionId = sessionId;
+      recoveryLink.dedicated = true;
       return 'pair';
     }
 
@@ -1213,7 +1427,10 @@ export class P2PManager implements SyncHost {
     if (connectionId === this.localFingerprint) return pubKey === this.localPubKey ? 'self' : 'reject';
 
     // Verbindung über den Code einer Wiederherstellung: kein Kontakt, nur die Übergabe
-    if (this.recovery && recoveryLink && this.roomsOf(sessionId).has(this.recovery.roomCode)) return 'recovery';
+    if (this.recovery && recoveryLink && this.roomsOf(sessionId).has(this.recovery.roomCode)) {
+      recoveryLink.dedicated = true;
+      return 'recovery';
+    }
 
     const existing = store.getDoc().connections[connectionId];
     if (existing && existing.kind !== 'local') return 'known';
@@ -1230,13 +1447,25 @@ export class P2PManager implements SyncHost {
     // Zwei Personen mit demselben Code sollen nicht einander kennenlernen, sondern den, der eingeladen hat
     if (invite.role === 'guest' && remoteRole === 'guest') return 'reject';
     // Der Link nennt, wer einlädt: Niemand sonst darf sich dafür ausgeben
-    if (invite.role === 'guest' && invite.hostKey && invite.hostKey !== pubKey) return 'reject';
+    if (invite.role === 'guest' && invite.hostTag && invite.hostTag !== (await keyTag(pubKey))) return 'reject';
+    // Im Raum des Links muss die Gegenseite nachweisen, dass sie den Link hat.
+    // Den kurzen Code hat jemand vorgelesen bekommen, solange die Seite offen ist.
+    const byCode = !!invite.roomCode && this.roomsOf(sessionId).has(invite.roomCode);
+    if (invite.role === 'host' && !byCode && !(invite.secret && (await knows(invite.secret)))) return 'reject';
+    // Während der Prüfung kann jemand anderes schneller gewesen sein
+    if (invite.role === 'host' && (!this.links.has(sessionId) || this.inviteOf(sessionId)?.secret !== invite.secret)) return 'reject';
+    // Ab hier ohne Unterbrechung vergeben: Zwei Personen können im selben Augenblick ankommen
+    if (invite.role === 'host' && invite.secret) {
+      if (this.taken.has(invite.secret)) return 'reject';
+      this.taken.add(invite.secret);
+    }
 
     const link = this.links.get(sessionId)!;
     const merged = !!invite.mergeLocalId;
     const isNew = await this.addInvited(connectionId, pubKey, invite);
     // Aus einem vorhandenen Eintrag entstanden: Er darf bei einer Ablehnung nicht verschwinden
     link.fresh = isNew && !merged && invite.role === 'guest';
+    if (invite.role === 'guest') invite.added = connectionId;
     invite.mergeLocalId = undefined;
     return isNew ? 'new' : 'known';
   }
@@ -1264,7 +1493,8 @@ export class P2PManager implements SyncHost {
     const invite = this.inviteOf(link.sessionId);
     const viaInvite = !!invite && !viaIntro;
     const fresh = isNew || (!!invite && invite.added === connectionId);
-    this.emit({ type: 'linked', connectionId, isNew: fresh, viaInvite, direct: true, ...(viaIntro ? { viaIntro } : {}) });
+    const current = !!invite && invite === this.invite;
+    this.emit({ type: 'linked', connectionId, isNew: fresh, viaInvite, current, hosted: invite?.role === 'host', direct: true, ...(viaIntro ? { viaIntro } : {}) });
     // Eine Einladung gilt für genau eine Person
     if (invite?.role === 'host' && invite.secret) void this.cancelInvite(invite.secret);
   }
@@ -1293,20 +1523,19 @@ export class P2PManager implements SyncHost {
   async onRefused(sessionId: string): Promise<void> {
     const link = this.links.get(sessionId);
     const invite = this.inviteOf(sessionId);
-    this.refused.set(sessionId, Date.now());
-    if (link?.fresh && link.connectionId) {
+    if (!link) return;
+    if (link.fresh && link.connectionId) {
       const connectionId = link.connectionId;
       // Hier entstand eben ein Kontakt, den die andere Seite nicht hat
+      this.refuse(sessionId);
       this.teardown(sessionId, false);
       await store.removeConnection(connectionId);
       this.emit({ type: 'refused', connectionId });
       return;
     }
-    if (invite && invite === this.invite && !invite.added) {
-      invite.problem = 'refused';
-      this.emit({ type: 'invite' });
-    }
+    this.refuse(sessionId);
     this.teardown(sessionId, false);
+    if (invite && invite === this.invite && !invite.added) this.stopInvite(invite, 'refused');
   }
 
   /** Von der Gegenseite kamen schon Daten: Sie führt den Kontakt also auch */
@@ -1316,7 +1545,7 @@ export class P2PManager implements SyncHost {
   }
 
   onRejected(sessionId: string): void {
-    this.refused.set(sessionId, Date.now());
+    this.refuse(sessionId);
     const link = this.links.get(sessionId);
     if (link) link.settled = true;
     window.setTimeout(() => {
@@ -1468,6 +1697,9 @@ export class P2PManager implements SyncHost {
     this.sessionRooms.clear();
     this.introSessions.clear();
     this.refused.clear();
+    this.nudges.forEach((timer) => clearTimeout(timer));
+    this.nudges.clear();
+    if (this.acceptTimer !== null) clearTimeout(this.acceptTimer);
     this.invite = null;
     this.recovery = null;
     this.pairing = null;

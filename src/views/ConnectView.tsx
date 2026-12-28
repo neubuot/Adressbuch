@@ -7,11 +7,11 @@
  * Solange etwas dauert, sagt die Ansicht, woran es liegt und was hilft.
  */
 
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { useManager } from '../context/useManager';
-import type { AcceptResult, InviteState } from '../p2p/p2p-manager';
-import { parseAppLink, parseInvite, type InviteLookup } from '../p2p/invites';
+import type { InviteNote, InviteState, P2PManager } from '../p2p/p2p-manager';
+import { inviteToken, parseAppLink, parseInvite, type Invitation } from '../p2p/invites';
 import { isMailboxEnabled } from '../box/mailbox';
 import { isOnline } from '../store/presence';
 import { Page } from '../ui/Page';
@@ -37,7 +37,7 @@ interface ConnectViewProps {
   start?: 'code' | 'scannen';
 }
 
-type Invitation = { code: string; secret?: string };
+type Lookup = Awaited<ReturnType<P2PManager['lookupInvite']>>;
 type Problem = 'own' | 'closed' | 'expired';
 
 const SLOW_AFTER_MS = 12000;
@@ -66,7 +66,9 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
   const { appState, serviceStatus, notify } = useAppContext();
   const manager = useManager();
   const forContact = forContactId ? appState.connections[forContactId] : undefined;
-  const fromLink = linkCode ? parseInvite(`verbinden/${linkCode}${linkSecret ? `/${linkSecret}` : ''}`) : null;
+  const parsed = linkCode ? parseInvite(`verbinden/${linkCode}${linkSecret ? `/${linkSecret}` : ''}`) : null;
+  // Beim Weiterleiten abgeschnitten: Ohne den hinteren Teil gilt der Link nicht mehr für sich allein
+  const fromLink = parsed && (!linkSecret || parsed.key) ? parsed : null;
 
   const [mode, setMode] = useState<'invite' | 'accept'>(linkCode || start ? 'accept' : 'invite');
   const [step, setStep] = useState<'share' | 'link' | 'done'>('share');
@@ -80,21 +82,25 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
   const [scanned, setScanned] = useState<Invitation | null>(null);
   const [scanning, setScanning] = useState(start === 'scannen');
   const [scanError, setScanError] = useState('');
-  const [lookup, setLookup] = useState<InviteLookup | { status: 'own' } | null>(null);
-  const [direct, setDirect] = useState<Extract<AcceptResult, { status: 'direct' }>['reason'] | null>(null);
-  const [problem, setProblem] = useState<Problem | null>(null);
+  const [lookup, setLookup] = useState<Lookup | null>(null);
+  const [note, setNote] = useState<InviteNote | undefined>();
+  // Erst verbunden, dann abgelehnt: Die Einladung war schon vergeben
+  const [refused, setRefused] = useState(false);
 
   // Einladen
   const [invite, setInvite] = useState<Invitation | null>(null);
   const [sent, setSent] = useState(false);
-  const inviteLink = invite ? buildInviteLink(invite.code, invite.secret) : '';
+  const inviteLink = invite ? buildInviteLink(invite.code, invite.key && inviteToken(invite.key)) : '';
   const qrUrl = useQrCode(inviteLink);
 
   const [state, setState] = useState<InviteState>('waiting');
   const [stored, setStored] = useState(false);
   const [slow, setSlow] = useState(false);
+  const [attempt, setAttempt] = useState(0);
   const [linkedId, setLinkedId] = useState<string | null>(null);
   const [wasKnown, setWasKnown] = useState(false);
+  const linkedRef = useRef<string | null>(null);
+  const open = useRef(false);
 
   const typed = parseInvite(input);
   const current: Invitation | null = fromLink ?? scanned ?? typed;
@@ -106,23 +112,30 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
 
   useEffect(() => {
     if (!manager) return;
+    open.current = true;
     const stop = manager.onLink((event) => {
-      if (event.type === 'linked' && event.viaInvite) {
+      // Auch früher verschickte Einladungen können gerade jetzt angenommen werden; hier zählt nur die eigene
+      if (event.type === 'linked' && event.current) {
+        // Ein zweites Mal gemeldet, etwa wenn nach dem Postfach auch der direkte Weg steht
+        if (linkedRef.current !== event.connectionId) setWasKnown(!event.isNew);
+        linkedRef.current = event.connectionId;
         setLinkedId(event.connectionId);
-        setWasKnown(!event.isNew);
         setMoved(true);
         setStep('done');
         if (event.direct) manager.endInvite();
-      } else if (event.type === 'refused') {
-        setProblem('closed');
+      } else if (event.type === 'refused' && event.connectionId === linkedRef.current) {
+        linkedRef.current = null;
+        setRefused(true);
         setLinkedId(null);
         setStep('link');
       } else if (event.type === 'invite' || event.type === 'failed') {
         setState(manager.getInviteState());
+        setNote(manager.getInviteNote());
         setStored(manager.isInviteStored());
       }
     });
     return () => {
+      open.current = false;
       stop();
       // Der kurze Code gilt nur, solange diese Ansicht offen ist; der Link gilt weiter
       manager.endInvite();
@@ -130,44 +143,54 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
   }, [manager]);
 
   // Wer lädt ein, und gilt die Einladung noch? Das soll man vor dem Verbinden wissen.
-  const secret = mode === 'accept' ? current?.secret : undefined;
+  const key = mode === 'accept' ? current?.key : undefined;
+  const secret = key?.secret;
+  const tag = key?.tag;
   useEffect(() => {
     setLookup(null);
-    if (!manager || !secret) return;
+    if (!manager || !secret || !tag) return;
     let stopped = false;
-    void manager.lookupInvite(secret).then((found) => {
+    void manager.lookupInvite({ secret, tag }).then((found) => {
       if (!stopped) setLookup(found);
     });
     return () => {
       stopped = true;
     };
-  }, [manager, secret]);
+  }, [manager, secret, tag]);
 
-  const waitingStep = step === 'link' && state === 'waiting';
+  // Tut sich eine Weile nichts, erklärt die Ansicht, was hilft
   useEffect(() => {
     setSlow(false);
-    if (!waitingStep) return;
+    if (step !== 'link' || (state !== 'waiting' && state !== 'connecting')) return;
     const timer = window.setTimeout(() => setSlow(true), SLOW_AFTER_MS);
     return () => clearTimeout(timer);
-  }, [waitingStep]);
+  }, [step, state, attempt]);
 
-  const openInvite = () => {
-    if (!manager) return;
-    setInvite(manager.startInvite(fields, forContactId));
+  const begin = () => {
     setState('waiting');
-    setSent(false);
+    setNote(undefined);
+    setRefused(false);
+    setAttempt((count) => count + 1);
     go('link');
   };
 
-  const accept = async () => {
+  const openInvite = async () => {
+    if (!manager) return;
+    const opened = await manager.startInvite(fields, forContactId);
+    if (!open.current) {
+      // Inzwischen weitergegangen: Der Code wird nirgends mehr angezeigt
+      manager.endInvite();
+      return;
+    }
+    setInvite(opened);
+    setSent(false);
+    begin();
+  };
+
+  const accept = () => {
     if (!manager || !current) return;
-    setProblem(null);
-    setDirect(null);
-    setState('waiting');
-    go('link');
-    const result = await manager.acceptInvite(current.code, fields, forContactId, current.secret);
-    if (result.status === 'direct') setDirect(result.reason);
-    else if (result.status !== 'added') setProblem(result.status);
+    begin();
+    manager.acceptInvite(current, fields, forContactId);
   };
 
   const onScan = (text: string) => {
@@ -196,7 +219,6 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
     if (fromLink || start) replaceRoute('verbinden', 'code');
     setScanned(null);
     setInput('');
-    setProblem(null);
     go('share');
   };
 
@@ -278,7 +300,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
       type="button"
       className="btn"
       onClick={() => {
-        setSlow(false);
+        setAttempt((count) => count + 1);
         manager?.retryInvite();
       }}
     >
@@ -293,8 +315,9 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
 
   /** Woran es gerade liegt, in einem Satz mit dem nächsten Schritt */
   const renderStatus = () => {
-    if (problem || state === 'refused') {
-      const { title, text } = PROBLEMS[problem ?? 'closed'];
+    const problem = refused || state === 'refused' ? 'closed' : state;
+    if (problem === 'closed' || problem === 'own' || problem === 'expired') {
+      const { title, text } = PROBLEMS[problem];
       return (
         <Hint title={title} actions={another}>
           {text}
@@ -325,11 +348,25 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
             ? stored
               ? 'Ihr habt euch gefunden, aber eines eurer Netze lässt keine direkte Verbindung zu. Schick stattdessen den Link oder lass den QR-Code scannen: Damit klappt es auch so.'
               : 'Ihr habt euch gefunden, aber eines eurer Netze lässt keine direkte Verbindung zu. Geht beide ins selbe WLAN. Die App versucht es von selbst weiter.'
-            : 'Ihr habt euch gefunden, aber eines eurer Netze lässt keine direkte Verbindung zu. Geht beide ins selbe WLAN, oder lass dir statt des Codes den Einladungslink schicken: Damit klappt es auch so.'}
+            : `Ihr habt euch gefunden, aber eines eurer Netze lässt keine direkte Verbindung zu. ${
+                note === 'code'
+                  ? 'Geht beide ins selbe WLAN, oder lass dir statt des Codes den Einladungslink schicken: Damit klappt es auch so.'
+                  : note === 'off'
+                    ? 'Geht beide ins selbe WLAN, oder schalte unter „Mehr“ dein Postfach ein: Damit klappt es auch so.'
+                    : 'Geht beide ins selbe WLAN. Die App versucht es von selbst weiter.'
+              }`}
         </Hint>
       );
     }
-    if (state === 'connecting') return <p className="strong">Gefunden. Eure Geräte verbinden sich …</p>;
+    if (state === 'connecting') {
+      return slow ? (
+        <Hint title="Die andere Person ist da, ihr Gerät antwortet aber nicht" actions={mode === 'invite' ? retry : <>{retry}{another}</>}>
+          Meist ist dort gerade eine andere App vorn oder der Bildschirm aus. Bitte sie, das Adressbuch nach vorn zu holen.
+        </Hint>
+      ) : (
+        <p className="strong">Gefunden. Eure Geräte verbinden sich …</p>
+      );
+    }
     if (mode === 'invite') return <p className="muted">Warte auf die andere Person …</p>;
     if (!slow) return <p className="muted">Einen Moment …</p>;
     return (
@@ -342,11 +379,13 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
           </>
         }
       >
-        {direct === 'code'
+        {note === 'code'
           ? 'Stimmt der Code? Er gilt nur, solange die andere Person die Seite mit dem Code offen hat. Einfacher geht es mit dem Einladungslink, der gilt auch danach.'
-          : direct === 'off'
+          : note === 'off'
             ? 'Dein Postfach ist ausgeschaltet. Deshalb müsst ihr beide gleichzeitig die App offen haben. Einschalten kannst du es unter „Mehr“.'
-            : 'Bitte die andere Person, ihre App zu öffnen. Lass diese Seite so lange offen.'}
+            : note === 'unreachable'
+              ? 'Der Dienst nimmt deine Zusage gerade nicht an. Die App versucht es weiter, lass diese Seite so lange offen.'
+              : 'Bitte die andere Person, ihre App zu öffnen. Lass diese Seite so lange offen.'}
       </Hint>
     );
   };
@@ -450,6 +489,8 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
     </>
   );
 
+  const contact = lookup?.status === 'known' ? appState.connections[lookup.connectionId] : undefined;
+
   return (
     <Page
       key="share"
@@ -471,7 +512,20 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
         </div>
       )}
 
-      {early || (linkCode && !fromLink) ? (
+      {contact ? (
+        <div className="section" role="status">
+          <Hint
+            title={`Du bist schon mit ${contactName(contact)} verbunden`}
+            actions={
+              <a className="btn btn-primary" href={href('kontakt', contact.id)}>
+                Kontakt ansehen
+              </a>
+            }
+          >
+            Die Einladung ist damit erledigt.
+          </Hint>
+        </div>
+      ) : early || (linkCode && !fromLink) ? (
         <div className="section" role="status">
           <Hint
             title={early ? PROBLEMS[early].title : 'Dieser Link ist unvollständig'}
@@ -557,11 +611,11 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
 
           <div className="form-bar">
             {mode === 'invite' ? (
-              <button type="button" className="btn btn-primary" onClick={openInvite} disabled={!manager}>
+              <button type="button" className="btn btn-primary" onClick={() => void openInvite()} disabled={!manager}>
                 Weiter: Code zeigen
               </button>
             ) : (
-              <button type="button" className="btn btn-primary" onClick={() => void accept()} disabled={!manager || !current}>
+              <button type="button" className="btn btn-primary" onClick={accept} disabled={!manager || !current}>
                 Verbinden
               </button>
             )}

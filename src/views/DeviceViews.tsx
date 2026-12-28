@@ -52,7 +52,10 @@ export const DevicesView: React.FC = () => {
       if (event.type === 'own') setOwn(manager.getOwnDevices());
       if (event.type !== 'pairing') return;
       if (event.phase === 'number') setNumber(event.number ?? '');
-      if (event.phase !== 'received') setPhase(event.phase);
+      const { phase: next } = event;
+      if (next === 'received') return;
+      // „Kein direkter Weg“ gilt nur, solange die Geräte noch nicht verbunden waren
+      setPhase((now) => (next === 'retrying' && now !== 'waiting' && now !== 'retrying' ? now : next));
     });
     return () => {
       unsubscribe();

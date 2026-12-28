@@ -120,13 +120,23 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       const manager = initP2PManager({ signalingUrl: getSignalingUrl(), boxUrl: getBoxUrl() });
       unsubscribeStatus = manager.onServiceStatus(setServiceStatus);
       unsubscribeLink = manager.onLink((event) => {
+        // Die Ansicht zum Verbinden zeigt den Ausgang der eigenen Einladung selbst
+        const shown = window.location.hash.startsWith('#/verbinden');
+        if (event.type === 'refused' && !shown) {
+          showToast('Die Einladung war schon vergeben. Bitte um eine neue.');
+        }
         if (event.type !== 'linked') return;
-        // In der Ansicht zum Verbinden steht es schon groß auf dem Bildschirm
-        const accepted = event.viaInvite && event.isNew && !window.location.hash.startsWith('#/verbinden');
-        if (!event.viaIntro && !accepted) return;
-        const connection = store.getDoc().connections[event.connectionId];
-        const name = connection ? contactName(connection) : 'der anderen Person';
-        showToast(accepted ? `${name} hat deine Einladung angenommen.` : `Du bist jetzt mit ${name} verbunden.`);
+        const viaInvite = event.viaInvite && event.isNew && !(event.current && shown);
+        if (!event.viaIntro && !viaInvite) return;
+        const { connectionId, hosted } = event;
+        // Der Name kommt erst mit der Karte, einen Augenblick nach der Verbindung
+        window.setTimeout(() => {
+          const connection = store.getDoc().connections[connectionId];
+          if (cancelled || !connection) return;
+          const name = displayNameOfCard(connection.remoteCard);
+          if (viaInvite && hosted) showToast(name ? `${name} hat deine Einladung angenommen.` : 'Deine Einladung wurde angenommen.');
+          else showToast(name ? `Du bist jetzt mit ${name} verbunden.` : 'Du bist jetzt mit einem neuen Kontakt verbunden.');
+        }, 1000);
       });
       setIsLoaded(true);
 

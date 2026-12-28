@@ -559,6 +559,8 @@ export interface RecoverAskMessage {
 export interface AuthMessage {
   type: 'AUTH';
   signature: string;
+  /** Nachweis, dass die eingeladene Person den Einladungslink kennt */
+  proof?: string;
 }
 
 export interface PolicyMessage {

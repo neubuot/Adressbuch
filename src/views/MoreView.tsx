@@ -16,6 +16,7 @@ import { findDuplicates } from '../model/dedupe';
 import { getVersionInfo, versionLine } from '../version';
 import { listHandshakes } from '../handshake/book';
 import { getHandshakeSync } from '../handshake/sync';
+import { getP2PManager } from '../p2p/p2p-manager';
 import { getMailbox, isMailboxEnabled, setMailboxEnabled } from '../box/mailbox';
 
 function counted(count: number, one: string, many: string): string {
@@ -34,6 +35,7 @@ export const MoreView: React.FC<{ showInstall?: boolean }> = ({ showInstall }) =
   const toggleMailbox = (enabled: boolean) => {
     setMailboxEnabled(enabled);
     setMailboxState(enabled);
+    void getP2PManager()?.mailboxSwitched(enabled);
     if (!enabled) return;
     void getMailbox()?.sync();
     void getHandshakeSync()?.sync();

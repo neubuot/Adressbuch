@@ -29,6 +29,7 @@ import { OwnSync, type OwnSyncState } from '../own/own-sync';
 import { applyItems, applyPhoto, openPhotos, outbox } from '../handshake/book';
 import { chat, type ChatLink } from '../chat/chat';
 import { AUTH_VERSION, authText } from './auth';
+import { inviteProof } from './invites';
 
 /**
  * `self`: Die Gegenseite ist ein anderes eigenes Gerät (derselbe Schlüssel).
@@ -52,8 +53,12 @@ export interface SyncHost {
     sessionId: string,
     connectionId: string,
     pubKey: string,
-    remoteRole?: InviteRole
+    remoteRole: InviteRole | undefined,
+    /** Kennt die Gegenseite dieses Geheimnis aus dem Einladungslink? */
+    knows: (secret: string) => Promise<boolean>
   ): Promise<ContactDecision>;
+  /** Geheimnis des Links, über den dieses Gerät eine Einladung annimmt */
+  getInviteSecret(sessionId: string): string | undefined;
   /** Rolle dieses Geräts, wenn die Verbindung über eine Einladung entsteht */
   getInviteRole(sessionId: string): InviteRole | undefined;
   /** Wird aufgerufen, sobald der Abgleich mit dem Kontakt läuft */
@@ -91,6 +96,8 @@ export class SyncController {
   private remotePubKey: string | null = null;
   private remoteNonce: string | null = null;
   private remoteRole: InviteRole | undefined;
+  /** Eigene Rolle beim Aufbau; die Ansicht kann inzwischen geschlossen sein */
+  private localRole: InviteRole | undefined;
   /** Die Gegenseite beantwortet Nachfragen. Ältere Fassungen der App tun das nicht. */
   private answersPing = false;
   private pongWaiters: Array<() => void> = [];
@@ -152,9 +159,16 @@ export class SyncController {
     if (this.recoveryMode) this.peerConnection.send({ type: 'RECOVER_ASK' });
   }
 
+  /** Sagt einer eingeladenen Person, dass die Einladung schon vergeben ist, außer es ging an sie selbst */
+  sendRefusal(exceptKey?: string): void {
+    if (exceptKey && this.remotePubKey === exceptKey) return;
+    if (!this.ready && this.remoteRole === 'guest' && this.localRole !== 'guest') this.peerConnection.send({ type: 'REFUSED' });
+  }
+
   /** Startet den Ablauf, sobald die direkte Verbindung steht */
   start(): void {
     const invite = this.host.getInviteRole(this.sessionId);
+    this.localRole = invite;
     this.peerConnection.send({
       ...(invite ? { invite } : {}),
       type: 'HELLO',
@@ -175,7 +189,7 @@ export class SyncController {
         await this.handleHello(message.pubKey, message.schemaVersion, message.nonce, message.auth);
         break;
       case 'AUTH':
-        await this.handleAuth(message.signature);
+        await this.handleAuth(message.signature, message.proof);
         break;
       case 'STATE_HASH':
         // Diese Nachricht schickt jede Fassung der App, sobald sie den Kontakt führt
@@ -184,7 +198,7 @@ export class SyncController {
         break;
       case 'REFUSED':
         // Nur wer einlädt, kann ablehnen, und nur vor dem ersten Abgleich hat das Folgen
-        if (this.authenticated && this.host.getInviteRole(this.sessionId) === 'guest' && this.remoteRole !== 'guest') {
+        if (this.authenticated && this.localRole === 'guest' && this.remoteRole !== 'guest') {
           await this.host.onRefused(this.sessionId);
         }
         break;
@@ -288,30 +302,30 @@ export class SyncController {
     }
     this.remoteNonce = nonce;
 
-    const signature = await signText(
-      this.host.localPrivateKey,
-      authText(
-        { pubKey: this.host.localPubKey, nonce: this.localNonce, line: line.local },
-        { pubKey, nonce, line: line.remote }
-      )
+    const statement = authText(
+      { pubKey: this.host.localPubKey, nonce: this.localNonce, line: line.local },
+      { pubKey, nonce, line: line.remote }
     );
-    this.peerConnection.send({ type: 'AUTH', signature });
+    const signature = await signText(this.host.localPrivateKey, statement);
+    const secret = this.host.getInviteSecret(this.sessionId);
+    this.peerConnection.send({
+      type: 'AUTH',
+      signature,
+      ...(secret ? { proof: await inviteProof(secret, statement) } : {}),
+    });
   }
 
-  private async handleAuth(signature: unknown): Promise<void> {
+  private async handleAuth(signature: unknown, proof: unknown): Promise<void> {
     if (this.ready || this.authenticated || !this.remotePubKey || !this.remoteNonce) return;
     if (typeof signature !== 'string') return;
     const line = this.peerConnection.getLineBinding();
     if (!line) return;
 
-    const valid = await verifyText(
-      this.remotePubKey,
-      authText(
-        { pubKey: this.remotePubKey, nonce: this.remoteNonce, line: line.remote },
-        { pubKey: this.host.localPubKey, nonce: this.localNonce, line: line.local }
-      ),
-      signature
+    const statement = authText(
+      { pubKey: this.remotePubKey, nonce: this.remoteNonce, line: line.remote },
+      { pubKey: this.host.localPubKey, nonce: this.localNonce, line: line.local }
     );
+    const valid = await verifyText(this.remotePubKey, statement, signature);
     if (!valid) {
       console.warn('Identität der Gegenseite konnte nicht bestätigt werden');
       this.host.onRejected(this.sessionId);
@@ -327,13 +341,17 @@ export class SyncController {
       }
       return;
     }
-    const decision = await this.host.resolveContact(this.sessionId, connectionId, this.remotePubKey, this.remoteRole);
+    const decision = await this.host.resolveContact(
+      this.sessionId,
+      connectionId,
+      this.remotePubKey,
+      this.remoteRole,
+      async (secret) => typeof proof === 'string' && proof === (await inviteProof(secret, statement))
+    );
     if (this.destroyed) return;
     if (decision === 'reject') {
       // Wer einen Code eingegeben hat, soll erfahren, dass er schon benutzt ist
-      if (this.remoteRole === 'guest' && this.host.getInviteRole(this.sessionId) !== 'guest') {
-        this.peerConnection.send({ type: 'REFUSED' });
-      }
+      this.sendRefusal();
       this.host.onRejected(this.sessionId);
       return;
     }

@@ -12,7 +12,7 @@ async function invite(page: Page): Promise<{ link: string; code: string }> {
   await page.getByRole('button', { name: 'Weiter: Code zeigen' }).click();
   const full = await page.getByTestId('invite-link').inputValue();
   const code = ((await page.getByTestId('invite-code').textContent()) ?? '').replace(/[^A-Z0-9]/g, '');
-  expect(full).toMatch(/#\/verbinden\/[A-Z0-9]{8}\/[\w-]{22}$/);
+  expect(full).toMatch(/#\/verbinden\/[A-Z0-9]{8}\/[\w-]{22}\.[\w-]{22}$/);
   return { link: `/${full.slice(full.indexOf('#'))}`, code };
 }
 
@@ -204,7 +204,7 @@ test('Eingabe eines Codes: Hilfe bei Tippfehlern, eingefügte Links, fremde Link
   await field.fill('https://example.org/etwas');
   await expect(page.getByText('Das ist weder ein Code noch ein Einladungslink')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Verbinden', exact: true })).toBeDisabled();
-  await field.fill(`https://adr.example/#/verbinden/ABCDEFGH/${'aB3_-'.repeat(4)}xy`);
+  await field.fill(`https://adr.example/#/verbinden/ABCDEFGH/${'aB3_-'.repeat(4)}xy.${'cD4_-'.repeat(4)}zz`);
   await expect(page.getByRole('button', { name: 'Verbinden', exact: true })).toBeEnabled();
   await field.fill(`https://adr.example/#/k/${'a'.repeat(30)}`);
   await expect(page).toHaveURL(/#\/k\/a+/);
@@ -217,6 +217,105 @@ test('Wartet niemand, sagt die App das nach kurzer Zeit und bietet Auswege', asy
   await page.getByLabel('Oder Code eintippen').fill('ABCD-EFGH');
   await verbinden(page);
   await expect(page.getByText('Hier wartet gerade niemand')).toBeVisible({ timeout: 20000 });
+  // Ein neuer Versuch darf Hinweis und Auswege nicht für immer verschwinden lassen
+  await page.getByRole('button', { name: 'Noch einmal versuchen' }).click();
+  await expect(page.getByText('Hier wartet gerade niemand')).toHaveCount(0);
+  await expect(page.getByText('Hier wartet gerade niemand')).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: 'Anderen Code eingeben' }).click();
   await expect(page.getByLabel('Oder Code eintippen')).toHaveValue('');
+});
+
+/** Lässt die gemerkten Einladungen eines Geräts ablaufen, als wäre die Zeit vergangen */
+const expire = (page: Page) =>
+  page.evaluate(() => {
+    const key = 'adressbuch.einladungen';
+    const items = JSON.parse(localStorage.getItem(key) ?? '[]') as Array<{ expires: number }>;
+    localStorage.setItem(key, JSON.stringify(items.map((item) => ({ ...item, expires: Date.now() - 1000 }))));
+  });
+
+test('Eine rechtzeitige Zusage kommt an, auch wenn die App erst nach Ablauf wieder geöffnet wird', async ({ browser }) => {
+  const [anna, bert] = await annaUndBert(browser);
+  const { link } = await invite(anna.page);
+  await send(anna);
+  await anna.page.goto('/healthz');
+  await bert.page.goto(link);
+  await verbinden(bert.page);
+  await verbunden(bert.page).toBeVisible({ timeout: 20000 });
+  await expire(anna.page);
+  await anna.page.goto('/');
+  await expect(anna.page.getByRole('link', { name: /Bert Beispiel/ })).toBeVisible({ timeout: 20000 });
+});
+
+test('Antwortet der Dienst beim Annehmen nicht, holt die App die Zusage nach', async ({ browser }) => {
+  const [anna, bert] = await annaUndBert(browser);
+  const { link } = await invite(anna.page);
+  await send(anna);
+  await anna.page.goto('about:blank');
+  await bert.context.route('**/box', (route) => route.abort());
+  await bert.page.goto(link);
+  await verbinden(bert.page);
+  await expect(bert.page.getByText('Der Dienst nimmt deine Zusage gerade nicht an')).toBeVisible({ timeout: 20000 });
+  await bert.context.unroute('**/box');
+  await verbunden(bert.page).toBeVisible({ timeout: 40000 });
+});
+
+test('Nehmen zwei Personen gleichzeitig direkt an, bekommt genau eine den Kontakt', async ({ browser }) => {
+  const [anna, bert] = await annaUndBert(browser);
+  const clara = await openApp(browser);
+  await onboard(clara.page, 'Clara', 'Sommer');
+  // Ohne Postfach geht es nur direkt; beide warten schon, wenn Anna die App öffnet
+  await anna.page.evaluate(() => localStorage.setItem('adressbuch.postfach.aus', '1'));
+  const { link } = await invite(anna.page);
+  await anna.context.grantPermissions(['clipboard-read', 'clipboard-write']);
+  await anna.page.getByRole('button', { name: 'Link kopieren' }).click();
+  await expect(anna.page.getByTestId('invite-sent')).toContainText('gleichzeitig');
+  await anna.page.goto('about:blank');
+  for (const { page } of [bert, clara]) {
+    await page.goto(link);
+    await verbinden(page);
+  }
+  await anna.page.goto('/');
+  const lost = (page: Page) => page.getByText('Diese Einladung gilt nicht mehr').isVisible();
+  await expect
+    .poll(async () => [await lost(bert.page), await lost(clara.page)].filter(Boolean).length, { timeout: CONNECT_TIMEOUT })
+    .toBe(1);
+  await expect(anna.page.locator('a[href*="#/kontakt/"]')).toHaveCount(1);
+  const loser = (await lost(bert.page)) ? bert.page : clara.page;
+  const winner = loser === bert.page ? clara.page : bert.page;
+  await expect(winner.getByRole('heading', { name: 'Verbunden' })).toBeVisible({ timeout: 20000 });
+  await loser.goto('/#/');
+  await expect(loser.getByRole('link', { name: /Anna Muster/ })).toHaveCount(0);
+});
+
+test('Nimmt jemand eine frühere Einladung an, bleibt die gerade gezeigte stehen', async ({ browser }) => {
+  const [anna, bert] = await annaUndBert(browser);
+  const { link } = await invite(anna.page);
+  await send(anna);
+  await anna.page.goto('/#/');
+  await expect(anna.page.getByTestId('open-invites')).toBeVisible();
+  const second = await invite(anna.page);
+  expect(second.link).not.toBe(link);
+  await bert.page.goto(link);
+  await verbinden(bert.page);
+  await verbunden(bert.page).toBeVisible({ timeout: 20000 });
+  await expect(anna.page.getByText('Bert Beispiel hat deine Einladung angenommen')).toBeVisible({ timeout: 20000 });
+  await expect(anna.page.getByTestId('invite-code')).toBeVisible();
+  expect((await anna.page.getByTestId('invite-link').inputValue()).endsWith(second.link.slice(1))).toBe(true);
+});
+
+test('Ohne Netz zurückgezogen: Die App sagt es ehrlich und sperrt den Link später', async ({ browser }) => {
+  const [anna, bert] = await annaUndBert(browser);
+  const { link } = await invite(anna.page);
+  await send(anna);
+  await anna.page.goto('/#/');
+  await anna.context.route('**/box', (route) => route.abort());
+  await anna.page.getByRole('button', { name: 'Zurückziehen' }).click();
+  await expect(anna.page.getByText('sobald der Dienst erreichbar ist')).toBeVisible({ timeout: 20000 });
+  await anna.context.unroute('**/box');
+  await anna.page.reload();
+  await expect(async () => {
+    await bert.page.goto('/#/');
+    await bert.page.goto(link);
+    await expect(bert.page.getByText('Diese Einladung gilt nicht mehr')).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 20000 });
 });

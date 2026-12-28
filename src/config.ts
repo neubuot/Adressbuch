@@ -72,10 +72,10 @@ export function getIceServers(): RTCIceServer[] {
  * Link, der die App direkt mit einer Einladung öffnet. Mit dem Geheimnis gilt
  * er auch, wenn die einladende Person die App inzwischen geschlossen hat.
  */
-export function buildInviteLink(code: string, secret?: string): string {
+export function buildInviteLink(code: string, token?: string): string {
   const url = new URL(document.baseURI);
   url.search = '';
-  url.hash = secret ? `/verbinden/${code}/${secret}` : `/verbinden/${code}`;
+  url.hash = token ? `/verbinden/${code}/${token}` : `/verbinden/${code}`;
   return url.toString();
 }
 

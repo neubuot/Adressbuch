@@ -60,7 +60,11 @@ export function useRoute(): string[] {
   const [segments, setSegments] = useState<string[]>(() => parseHash(window.location.hash));
 
   useEffect(() => {
-    const onChange = () => setSegments(parseHash(window.location.hash));
+    const onChange = (event: HashChangeEvent) => {
+      setSegments(parseHash(window.location.hash));
+      // Hin und sofort zurück: Die Adresse ist wieder dieselbe, die Ansicht soll trotzdem neu beginnen
+      if (event.newURL && new URL(event.newURL).hash !== window.location.hash) window.dispatchEvent(new Event(RESTART_EVENT));
+    };
     window.addEventListener('hashchange', onChange);
     return () => window.removeEventListener('hashchange', onChange);
   }, []);
