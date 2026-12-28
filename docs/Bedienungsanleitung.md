@@ -91,7 +91,7 @@ Die App hat fünf Bereiche. Auf dem Handy stehen sie unten, am Computer links.
 
 | Bereich | Was du dort findest |
 | --- | --- |
-| **Kontakte** | Alle Kontakte mit Suche, Tags und Mehrfachauswahl, dazu **Karte zeigen**, **Kontakt verbinden** und **+** zum Anlegen |
+| **Kontakte** | Alle Kontakte mit Suche, Tags und Mehrfachauswahl, dazu **Karte zeigen**, **Code scannen** und **+** für alle Wege zu einem neuen Kontakt |
 | **Chat** | Deine Gespräche unter vier Augen, direkt von Gerät zu Gerät ([Abschnitt 15](#15-chat-unter-vier-augen)) |
 | **Aktuelles** | Neue Karten, was sich bei deinen Kontakten geändert hat, Geburtstage, lange nicht gesprochen, Vorstellungen |
 | **Meine Karte** | Deine Karte zum Zeigen und deine eigenen Angaben, die du anderen freigeben kannst |
@@ -145,32 +145,42 @@ die Nachricht dort. Abgeschickt wird sie erst, wenn du sie selbst sendest.
 ## 4. Einen Kontakt verbinden
 
 Eine Verbindung ist der Kern des Adressbuchs. Danach hält jeder von euch seine Angaben beim
-anderen selbst aktuell. Beide brauchen die App und Internet. (Hat die andere Person die App
+anderen selbst aktuell. Beide brauchen die App und Internet, aber nicht zur selben Zeit. (Hat die andere Person die App
 nicht, nimm **Karte zeigen**, siehe [Abschnitt 10](#10-meine-karte-als-link).) Am einfachsten sitzt ihr
 nebeneinander, es geht aber auch aus der Ferne.
 
 ### Du lädst ein
 
-1. Tippe auf **Kontakte → Kontakt verbinden** (oder **Freunde einladen → Einladen und gleich
+1. Tippe auf **Kontakte → + → Einladen und verbinden** (oder **Freunde einladen → Einladen und gleich
    verbinden**).
 2. Wähle, was die andere Person von dir sehen darf, zum Beispiel **Nur Name und Telefon**,
    **Privat** oder **Beruflich**, und tippe auf **Weiter: Code zeigen**.
 3. Die andere Person scannt den QR-Code mit ihrer Handykamera. Ist sie nicht in der Nähe,
    tippe auf **Link teilen** und schick ihr den Link per Nachricht oder E-Mail. Am Telefon
-   kannst du auch den achtstelligen **Code zum Eintippen** vorlesen.
+   kannst du auch den achtstelligen Code vorlesen.
+4. Nach dem Teilen kannst du die App schließen. Der Link gilt **sieben Tage für eine Person**.
+   Unter **Kontakte** steht die offene Einladung. Dort schickst du sie noch einmal oder ziehst
+   sie zurück. Nimmt die andere Person an, erscheint sie bei deinen Kontakten.
+
+Hast du den QR-Code nur gezeigt und nichts verschickt, gilt er eine Stunde. Der Code zum
+Vorlesen gilt nur, solange die Seite mit dem Code offen ist.
 
 ### Du wurdest eingeladen
 
 1. Scanne den Code mit der Kamera oder öffne den Link. Wer die App noch nicht hat, nennt kurz
-   seinen Namen.
+   seinen Namen. Oben steht, von wem die Einladung kommt.
 2. Wähle, was die andere Person von dir sehen darf, und tippe auf **Verbinden**.
-3. Ohne Link: **Kontakte → Kontakt verbinden → Ich habe einen Code** und den Code eintippen.
+3. In der App: **Kontakte → Code scannen**. Dort kannst du auch einen Code eintippen oder einen
+   Link einfügen.
 
-Lasst beide die Seite geöffnet, bis **Verbunden** erscheint. Das dauert meist nur einen
-Augenblick.
+Es erscheint **Verbunden**, auch wenn die andere Person gerade nicht da ist. Ihre Angaben kommen
+an, sobald sie die App das nächste Mal öffnet.
+
+> **iPhone:** Ein Link öffnet sich immer in Safari, nicht in der App auf dem Home-Bildschirm.
+> Kopiere ihn dann, öffne die App vom Home-Bildschirm und füge ihn unter **Code scannen** ein.
 
 > **Gut zu wissen:** Änderungen gehen direkt von Gerät zu Gerät, wenn ihr beide die App offen
-> habt. Ist die andere Person gerade nicht da, steht beim Kontakt „Wartet auf Verbindung“.
+> habt. Ist die andere Person gerade nicht da, steht beim Kontakt „Gerade offline“.
 > Die Änderung wartet dann verschlüsselt im **Postfach** und kommt an, sobald die andere
 > Person die App öffnet.
 
@@ -614,8 +624,19 @@ Unter **Mehr** findest du außerdem:
 
 ### Ein Kontakt lässt sich nicht verbinden
 
-- Lasst beide die Seite geöffnet, bis **Verbunden** erscheint.
-- Prüft, ob beide Internet haben.
+Die App sagt auf der Seite, woran es liegt:
+
+| Meldung | Was hilft |
+| --- | --- |
+| **Hier wartet gerade niemand** | Stimmt der Code? Die andere Person muss die Seite mit dem Code offen haben. Einfacher ist der Einladungslink. |
+| **Diese Einladung gilt nicht mehr** | Sie wurde schon benutzt oder zurückgezogen. Bitte um eine neue. |
+| **Diese Einladung ist abgelaufen** | Nach sieben Tagen ist Schluss. Bitte um eine neue. |
+| **Eure Geräte finden keinen direkten Weg** | Nehmt den Link oder QR-Code statt des vorgelesenen Codes, oder geht beide ins selbe WLAN. |
+| **Eine eurer Apps ist zu alt** | Schließt beide die App und öffnet sie neu. |
+| **Der Dienst antwortet gerade nicht** | Prüfe dein Internet. Die App versucht es von selbst weiter. |
+
+- Steht bei einem Kontakt **Kein direkter Weg**, kommen Änderungen trotzdem über das Postfach an.
+  Nur der Chat braucht den direkten Weg. **Jetzt verbinden** versucht es sofort noch einmal.
 - Unter **Mehr → Verbindung prüfen** siehst du, ob dein Netz direkte Verbindungen zulässt. Im
   Mobilfunk und in Firmennetzen ist das oft nicht der Fall. Dann hilft ein anderes Netz,
   zum Beispiel das WLAN zu Hause.
@@ -657,6 +678,7 @@ https://github.com/neubuot/Adressbuch/issues entgegen.
 - Deine Notizen, Tags und „Zuletzt gesprochen am“ gehen nie an andere.
 - Der Server vermittelt nur den Verbindungsaufbau. Im **Postfach** liegen Änderungen
   verschlüsselt, der Server kann sie nicht lesen.
+- Auch Einladungen liegen dort verschlüsselt. Lesen kann sie nur, wer den Link hat.
 - Chats gehen nur direkt von Gerät zu Gerät. Der Server erhält sie nicht, auch nicht verschlüsselt.
 - Von einem Handschlag sieht der Server nur eine Prüfsumme. Sie verrät nichts über den Inhalt.
 - Bei Links (Karte, Listen, Anschriften) gilt: Wer den Link hat, kann ihn öffnen. Gib ihn

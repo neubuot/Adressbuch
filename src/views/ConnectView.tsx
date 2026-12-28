@@ -367,7 +367,11 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
               Lass die andere Person diesen Code mit der Handykamera scannen, oder schick ihr den Link. Beides gilt für
               eine Person.
             </p>
-            {qrUrl && <img className="qr" src={qrUrl} alt="QR-Code mit dem Einladungslink" width={260} height={260} />}
+            {qrUrl && (
+              <p>
+                <img className="qr" src={qrUrl} alt="QR-Code mit dem Einladungslink" width={260} height={260} />
+              </p>
+            )}
             {channels.length > 0 && (
               <div className="actions actions-grid">
                 {channels.map((channel) => (
@@ -393,7 +397,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
             </div>
             {sent && (
               <div className="note note-good" role="status" data-testid="invite-sent">
-                <p className="note-title">Einladung unterwegs</p>
+                <p className="note-title">Deine Einladung steht bereit</p>
                 <p className="small">
                   {stored
                     ? 'Du kannst die App jetzt schließen. Der Link gilt sieben Tage. Sobald die andere Person annimmt, erscheint sie bei deinen Kontakten.'
@@ -480,6 +484,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
         <>
           {mode === 'accept' && !linkCode && (
             <div className="section stack">
+              <p className="step">Schritt 1 von 3</p>
               {scanned ? (
                 <p className="note note-good" role="status">
                   <strong>Einladung erkannt.</strong>
@@ -531,7 +536,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
           )}
 
           <div className="section">
-            <p className="step">Schritt 1 von 3</p>
+            {(mode === 'invite' || linkCode) && <p className="step">Schritt 1 von 3</p>}
             {mode === 'accept' && !linkCode ? (
               <details className="group">
                 <summary>
