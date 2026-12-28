@@ -29,12 +29,16 @@ import { OwnSync, type OwnSyncState } from '../own/own-sync';
 import { applyItems, applyPhoto, openPhotos, outbox } from '../handshake/book';
 import { chat, type ChatLink } from '../chat/chat';
 import { AUTH_VERSION, authText } from './auth';
+import { inviteProof } from './invites';
 
 /**
  * `self`: Die Gegenseite ist ein anderes eigenes Gerät (derselbe Schlüssel).
  * `pair`: Die Verbindung dient dem Koppeln eines weiteren eigenen Geräts.
  */
 export type ContactDecision = 'known' | 'new' | 'reject' | 'recovery' | 'self' | 'pair';
+
+/** Bei einer Einladung: `host` lädt ein, `guest` nimmt an */
+export type InviteRole = 'host' | 'guest';
 
 export interface SyncHost {
   localPubKey: string;
@@ -45,11 +49,28 @@ export interface SyncHost {
    * Entscheidet, ob das Gerät mit dieser Kennung ein bekannter Kontakt ist,
    * als neuer Kontakt angelegt wird oder abgewiesen wird.
    */
-  resolveContact(sessionId: string, connectionId: string, pubKey: string): Promise<ContactDecision>;
+  resolveContact(
+    sessionId: string,
+    connectionId: string,
+    pubKey: string,
+    remoteRole: InviteRole | undefined,
+    /** Kennt die Gegenseite dieses Geheimnis aus dem Einladungslink? */
+    knows: (secret: string) => Promise<boolean>
+  ): Promise<ContactDecision>;
+  /** Geheimnis des Links, über den dieses Gerät eine Einladung annimmt */
+  getInviteSecret(sessionId: string): string | undefined;
+  /** Rolle dieses Geräts, wenn die Verbindung über eine Einladung entsteht */
+  getInviteRole(sessionId: string): InviteRole | undefined;
   /** Wird aufgerufen, sobald der Abgleich mit dem Kontakt läuft */
   onLinked(sessionId: string, connectionId: string, isNew: boolean): void;
   /** Wird aufgerufen, wenn die Versionen nicht zusammenpassen */
   onIncompatible(sessionId: string, connectionId: string): void;
+  /** Die einladende Seite hat abgelehnt */
+  onRefused(sessionId: string): Promise<void>;
+  /** Die Gegenseite nennt ihre Rolle bei der Einladung, in deren Raum sich beide treffen */
+  onInviteRole(sessionId: string, role: InviteRole, room: string): void;
+  /** Die Gegenseite führt diesen Kontakt ebenfalls */
+  onConfirmed(sessionId: string): void;
   /** Wird aufgerufen, wenn die Verbindung abgewiesen wurde */
   onRejected(sessionId: string): void;
   /** Die Verbindung dient einer Wiederherstellung über Vertraute und steht */
@@ -76,6 +97,12 @@ export class SyncController {
   private readonly localNonce = createNonce();
   private remotePubKey: string | null = null;
   private remoteNonce: string | null = null;
+  private remoteRole: InviteRole | undefined;
+  /** Eigene Rolle beim Aufbau; die Ansicht kann inzwischen geschlossen sein */
+  private localRole: InviteRole | undefined;
+  /** Die Gegenseite beantwortet Nachfragen. Ältere Fassungen der App tun das nicht. */
+  private answersPing = false;
+  private pongWaiters: Array<() => void> = [];
   private connectionId: string | null = null;
   private ready = false;
   private incompatible = false;
@@ -112,6 +139,16 @@ export class SyncController {
   ) {
     this.peerConnection.on('data', (event) => {
       const message = event.data as P2PMessage;
+      // Nachfragen sofort beantworten, auch wenn der Abgleich gerade beschäftigt ist
+      if (message?.type === 'PING') {
+        this.peerConnection.send({ type: 'PONG' });
+        return;
+      }
+      if (message?.type === 'PONG') {
+        this.answersPing = true;
+        this.pongWaiters.splice(0).forEach((resolve) => resolve());
+        return;
+      }
       // Nachrichten streng nacheinander verarbeiten
       this.queue = this.queue
         .then(() => this.handleMessage(message))
@@ -124,9 +161,28 @@ export class SyncController {
     if (this.recoveryMode) this.peerConnection.send({ type: 'RECOVER_ASK' });
   }
 
+  /** Sagt einer eingeladenen Person, dass die Einladung schon vergeben ist, außer es ging an sie selbst */
+  sendRefusal(exceptKey?: string): void {
+    if (exceptKey && this.remotePubKey === exceptKey) return;
+    if (!this.ready && this.remoteRole === 'guest' && this.localRole !== 'guest') this.peerConnection.send({ type: 'REFUSED' });
+  }
+
+  /** Fassungen, die Nachfragen beantworten, nennen auch ihre Rolle */
+  knowsRoles(): boolean {
+    return this.answersPing;
+  }
+
+  /** Nennt die eigene Rolle über eine Verbindung, die schon vor der Einladung stand */
+  sendInviteRole(role: InviteRole, room: string): void {
+    if (this.ready) this.peerConnection.send({ type: 'INVITE_ROLE', role, room });
+  }
+
   /** Startet den Ablauf, sobald die direkte Verbindung steht */
   start(): void {
+    const invite = this.host.getInviteRole(this.sessionId);
+    this.localRole = invite;
     this.peerConnection.send({
+      ...(invite ? { invite } : {}),
       type: 'HELLO',
       pubKey: this.host.localPubKey,
       appVersion: APP_VERSION,
@@ -141,13 +197,27 @@ export class SyncController {
 
     switch (message.type) {
       case 'HELLO':
+        if (!this.remotePubKey && (message.invite === 'host' || message.invite === 'guest')) this.remoteRole = message.invite;
         await this.handleHello(message.pubKey, message.schemaVersion, message.nonce, message.auth);
         break;
       case 'AUTH':
-        await this.handleAuth(message.signature);
+        await this.handleAuth(message.signature, message.proof);
         break;
       case 'STATE_HASH':
+        // Diese Nachricht schickt jede Fassung der App, sobald sie den Kontakt führt
+        this.host.onConfirmed(this.sessionId);
         await this.handleStateHash(message.hash);
+        break;
+      case 'REFUSED':
+        // Nur wer einlädt, kann ablehnen, und nur vor dem ersten Abgleich hat das Folgen
+        if (this.authenticated && this.localRole === 'guest' && this.remoteRole !== 'guest') {
+          await this.host.onRefused(this.sessionId);
+        }
+        break;
+      case 'INVITE_ROLE':
+        if (this.ready && (message.role === 'host' || message.role === 'guest') && typeof message.room === 'string') {
+          this.host.onInviteRole(this.sessionId, message.role, message.room);
+        }
         break;
       case 'PATCH':
         await this.handlePatch(message.schemaVersion, message.fields, message.until, message.keep, message.at);
@@ -231,18 +301,15 @@ export class SyncController {
     this.remotePubKey = pubKey;
     const connectionId = await createFingerprint(pubKey);
 
-    if (!isSchemaCompatible(typeof schemaVersion === 'string' ? schemaVersion : undefined)) {
-      // Andere Hauptversion: keine Daten senden, keine annehmen. Gemerkt wird
-      // das erst, wenn die Gegenseite nachgewiesen hat, wer sie ist.
+    // Andere Hauptversion: keine Daten senden, keine annehmen. Gemerkt wird
+    // das erst, wenn die Gegenseite nachgewiesen hat, wer sie ist.
+    // Eine zu alte App kann sich nicht einmal sicher ausweisen.
+    const canProve = auth === AUTH_VERSION;
+    if (!canProve || !isSchemaCompatible(typeof schemaVersion === 'string' ? schemaVersion : undefined)) {
       this.incompatible = true;
       this.host.onIncompatible(this.sessionId, connectionId);
     }
-    if (auth !== AUTH_VERSION) {
-      // Eine ältere App kann sich nicht sicher ausweisen
-      this.incompatible = true;
-      this.host.onIncompatible(this.sessionId, connectionId);
-      return;
-    }
+    if (!canProve) return;
 
     const line = this.peerConnection.getLineBinding();
     // Der eigene Einmalwert kommt nur zurück, wenn jemand die Nachrichten spiegelt
@@ -252,30 +319,30 @@ export class SyncController {
     }
     this.remoteNonce = nonce;
 
-    const signature = await signText(
-      this.host.localPrivateKey,
-      authText(
-        { pubKey: this.host.localPubKey, nonce: this.localNonce, line: line.local },
-        { pubKey, nonce, line: line.remote }
-      )
+    const statement = authText(
+      { pubKey: this.host.localPubKey, nonce: this.localNonce, line: line.local },
+      { pubKey, nonce, line: line.remote }
     );
-    this.peerConnection.send({ type: 'AUTH', signature });
+    const signature = await signText(this.host.localPrivateKey, statement);
+    const secret = this.host.getInviteSecret(this.sessionId);
+    this.peerConnection.send({
+      type: 'AUTH',
+      signature,
+      ...(secret ? { proof: await inviteProof(secret, statement) } : {}),
+    });
   }
 
-  private async handleAuth(signature: unknown): Promise<void> {
+  private async handleAuth(signature: unknown, proof: unknown): Promise<void> {
     if (this.ready || this.authenticated || !this.remotePubKey || !this.remoteNonce) return;
     if (typeof signature !== 'string') return;
     const line = this.peerConnection.getLineBinding();
     if (!line) return;
 
-    const valid = await verifyText(
-      this.remotePubKey,
-      authText(
-        { pubKey: this.remotePubKey, nonce: this.remoteNonce, line: line.remote },
-        { pubKey: this.host.localPubKey, nonce: this.localNonce, line: line.local }
-      ),
-      signature
+    const statement = authText(
+      { pubKey: this.remotePubKey, nonce: this.remoteNonce, line: line.remote },
+      { pubKey: this.host.localPubKey, nonce: this.localNonce, line: line.local }
     );
+    const valid = await verifyText(this.remotePubKey, statement, signature);
     if (!valid) {
       console.warn('Identität der Gegenseite konnte nicht bestätigt werden');
       this.host.onRejected(this.sessionId);
@@ -291,9 +358,17 @@ export class SyncController {
       }
       return;
     }
-    const decision = await this.host.resolveContact(this.sessionId, connectionId, this.remotePubKey);
+    const decision = await this.host.resolveContact(
+      this.sessionId,
+      connectionId,
+      this.remotePubKey,
+      this.remoteRole,
+      async (secret) => typeof proof === 'string' && proof === (await inviteProof(secret, statement))
+    );
     if (this.destroyed) return;
     if (decision === 'reject') {
+      // Wer einen Code eingegeben hat, soll erfahren, dass er schon benutzt ist
+      this.sendRefusal();
       this.host.onRejected(this.sessionId);
       return;
     }
@@ -337,6 +412,25 @@ export class SyncController {
     this.sendHandshakes();
     this.sendVaultCheck();
     chat.attach(connectionId, this.chatLink);
+    // Merken, ob die Gegenseite Nachfragen beantwortet (siehe probe)
+    this.peerConnection.send({ type: 'PING' });
+  }
+
+  /**
+   * Fragt nach, ob die Verbindung noch lebt. Nach einer Pause im Hintergrund
+   * sieht sie oft noch offen aus, obwohl nichts mehr ankommt. false nur, wenn
+   * die Gegenseite sonst antwortet und jetzt schweigt.
+   */
+  probe(timeoutMs = 4000): Promise<boolean> {
+    if (!this.ready || !this.answersPing) return Promise.resolve(true);
+    return new Promise((resolve) => {
+      const timer = setTimeout(() => resolve(false), timeoutMs);
+      this.pongWaiters.push(() => {
+        clearTimeout(timer);
+        resolve(true);
+      });
+      this.peerConnection.send({ type: 'PING' });
+    });
   }
 
   // --- Wiederherstellung über Vertraute ---

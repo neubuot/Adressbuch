@@ -199,7 +199,7 @@ test('Import aus vCard und CSV, Suche, Tags, Export', async ({ page }) => {
   await page.getByRole('link', { name: /Clara Sommer/ }).click();
   await expect(page.getByRole('link', { name: 'Anrufen' })).toHaveAttribute('href', 'tel:+491601234567');
   await expect(page.getByRole('link', { name: 'E-Mail', exact: true })).toHaveAttribute('href', 'mailto:clara@example.org');
-  await expect(page.getByRole('link', { name: 'Karte', exact: true })).toHaveAttribute('href', /Seeweg%203/);
+  await expect(page.getByRole('link', { name: 'Route', exact: true })).toHaveAttribute('href', /Seeweg%203/);
   const vcardDownload = page.waitForEvent('download');
   await page.getByRole('button', { name: 'Ins Telefonbuch' }).click();
   const vcard = await readFile(await (await vcardDownload).path());

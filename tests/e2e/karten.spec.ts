@@ -113,6 +113,7 @@ test('Kontakt von Hand anlegen, gratulieren und nach einer neuen Nummer Bescheid
   await fillCard(page, { phoneMobile: '0171 3920012' });
 
   await page.goto('/#/');
+  await page.getByRole('button', { name: 'Kontakt hinzufügen' }).click();
   await page.getByRole('link', { name: 'Kontakt anlegen' }).click();
   const today = await page.evaluate(() => {
     const now = new Date();

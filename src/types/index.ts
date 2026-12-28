@@ -8,7 +8,7 @@
  * wird nichts übertragen, damit kein Gerät Daten des anderen beschädigt.
  */
 export const SCHEMA_VERSION = '2.2.0';
-export const APP_VERSION = '0.13.0';
+export const APP_VERSION = '0.14.0';
 
 export function schemaMajor(version: string | undefined): number {
   const major = parseInt((version || '1').split('.')[0], 10);
@@ -537,6 +537,18 @@ export interface HelloMessage {
   nonce?: string;
   /** Fassung des Identitätsnachweises (siehe p2p/auth.ts) */
   auth?: number;
+  /** Rolle bei einer Einladung: `host` lädt ein, `guest` nimmt an. Zwei Gäste verbinden sich nie miteinander. */
+  invite?: 'host' | 'guest';
+}
+
+/** Nachfrage, ob die direkte Verbindung noch lebt, und die Antwort darauf */
+export interface ProbeMessage {
+  type: 'PING' | 'PONG';
+}
+
+/** "Diese Einladung gilt nicht mehr": Antwort an jemanden, der einen benutzten Code eingibt */
+export interface RefusedMessage {
+  type: 'REFUSED';
 }
 
 /** "Ich bin die Person, die ihr Adressbuch wiederherstellt: Gib mir deinen Teil" */
@@ -544,9 +556,19 @@ export interface RecoverAskMessage {
   type: 'RECOVER_ASK';
 }
 
+/** Zwei schon Verbundene treffen sich im Raum einer Einladung: Wer von ihnen lädt ein? */
+export interface InviteRoleMessage {
+  type: 'INVITE_ROLE';
+  /** Raum der Einladung: Eine Rolle gilt nur für diese */
+  room: string;
+  role: 'host' | 'guest';
+}
+
 export interface AuthMessage {
   type: 'AUTH';
   signature: string;
+  /** Nachweis, dass die eingeladene Person den Einladungslink kennt */
+  proof?: string;
 }
 
 export interface PolicyMessage {
@@ -688,7 +710,10 @@ export type P2PMessage =
   | IntroMessage
   | IntroAckMessage
   | HelloMessage
+  | ProbeMessage
+  | RefusedMessage
   | AuthMessage
+  | InviteRoleMessage
   | RecoverAskMessage
   | PolicyMessage
   | StateHashMessage

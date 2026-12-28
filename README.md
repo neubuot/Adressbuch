@@ -53,18 +53,19 @@ Ihr braucht beide die App und Internet. Am einfachsten sitzt ihr nebeneinander.
 
 **Du lädst ein:**
 
-1. **Kontakte → Kontakt verbinden.**
+1. **Kontakte → + → Einladen und verbinden.**
 2. Wähle, was die andere Person von dir sehen darf – z. B. **Nur Name und Telefon**,
    **Privat** oder **Beruflich** – und tippe auf **Weiter: Code zeigen**.
 3. Die andere Person scannt den angezeigten Code mit ihrer Handykamera. Ist sie nicht in
-   der Nähe, tippe auf **Link teilen** und schick ihr den Link.
+   der Nähe, tippe auf **Link teilen** und schick ihr den Link. Er gilt sieben Tage für eine
+   Person. Du kannst die App danach schließen.
 
 **Du wurdest eingeladen:** Scanne den Code mit der Handykamera oder öffne den Link. Wähle,
 was die andere Person von dir sehen darf, und tippe auf **Verbinden**. (Wer keinen Link hat:
-**Kontakt verbinden → Ich habe einen Code** und den achtstelligen Code eintippen.)
+**Kontakte → Code scannen**, dort den Code scannen, eintippen oder den Link einfügen.)
 
-Lasst beide die Seite geöffnet, bis **Verbunden** erscheint. Das dauert meist nur einen
-Augenblick.
+Mit QR-Code oder Link müsst ihr nicht gleichzeitig online sein. Nur der achtstellige Code zum
+Vorlesen gilt nicht länger, als die Seite mit dem Code offen ist.
 
 > **Gut zu wissen:** Änderungen gehen direkt von Gerät zu Gerät, wenn ihr beide die App
 > geöffnet habt. Ist die andere Person gerade nicht da, steht beim Kontakt „Gerade
@@ -645,6 +646,9 @@ Wer gerade verbunden ist, steht nicht im Adressbuch. Das weiß nur das einzelne 
 - Die direkte Verbindung zwischen zwei Geräten ist verschlüsselt (WebRTC/DTLS).
 - Jedes Gerät hat ein Schlüsselpaar; beim Verbinden weist jede Seite per Signatur nach, dass
   ihr der genannte Schlüssel gehört. Neue Kontakte entstehen nur über eine offene Einladung.
+  Der Einladungslink nennt die Kurzform des Schlüssels, der einlädt. Niemand sonst kann sich mit
+  dem Link als einladende Person ausgeben. Beim Annehmen über den Link weist das Gerät nach, dass
+  es ihn kennt. Der Dienst allein kann sich so nicht dazwischenstellen.
   Ausnahme ist eine Vorstellung durch einen gemeinsamen Kontakt, der beide zugestimmt haben.
   Wie verlässlich der dabei genannte Name ist, hängt vom Vertrauen in den Vorstellenden ab.
 - Empfangene Daten werden auf bekannte Textfelder begrenzt.
@@ -724,9 +728,10 @@ Wer gerade verbunden ist, steht nicht im Adressbuch. Das weiß nur das einzelne 
   ist von niemandem außer dem Autor geprüft.
 - Die Daten liegen unverschlüsselt in der Datenbank des Browsers. Wer Zugriff auf das
   entsperrte Gerät hat, kann sie lesen. Die Sicherungsdatei ist verschlüsselt.
-- Wer einen Einladungscode abfängt, solange die Einladung offen ist, könnte sich an Stelle
+- Wer einen Einladungscode oder -link abfängt, solange die Einladung offen ist, könnte sich an Stelle
   der eingeladenen Person verbinden. Deshalb nach dem Verbinden prüfen, ob der richtige Name
-  erscheint, und den Code nur an die gemeinte Person geben.
+  erscheint, und beides nur an die gemeinte Person geben. Beim kurzen
+  Code zum Vorlesen könnte das auch der Dienst selbst, beim Link nicht.
 
 ## Lizenz
 

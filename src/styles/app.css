@@ -980,6 +980,14 @@ img.bcard-mark {
   border-style: dashed;
 }
 
+.state-blocked::before {
+  border-color: var(--c-danger);
+}
+
+.state-follows::before {
+  background: var(--c-ink-2);
+}
+
 .state-incompatible::before {
   border-radius: 0;
   border-color: var(--c-danger);
@@ -1079,6 +1087,51 @@ img.bcard-mark {
 .was {
   text-decoration: line-through;
   color: var(--c-ink-2);
+}
+
+/* Nummern und Adressen sind bequem zu treffen */
+.fact dd > a {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  margin: -10px 0;
+  overflow-wrap: anywhere;
+}
+
+/* Verbinden */
+
+.connected-mark {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border-radius: 50%;
+  background: var(--c-good);
+  color: var(--c-surface);
+}
+
+.open-invites {
+  margin-bottom: var(--s-4);
+}
+
+.open-invite {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--s-3);
+  padding: var(--s-3) var(--s-4);
+}
+
+.actions-tight {
+  margin-top: var(--s-2);
+}
+
+a.invite-choice {
+  text-decoration: none;
+}
+
+.page-title:focus {
+  outline: none;
 }
 
 /* Hinweise */

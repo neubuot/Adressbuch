@@ -261,6 +261,7 @@ wss.on('connection', (ws, req) => {
   // Beim Start betritt eine App alle Räume auf einmal, danach nur noch einzelne
   const allowRoom = createAllowance(2 * MAX_ROOMS_PER_PEER, 20);
   const allowSignal = createAllowance(1000, 30);
+  const allowPing = createAllowance(30, 1);
   const registerTimer = setTimeout(() => {
     if (!ws.session.peerId) ws.terminate();
   }, REGISTER_TIMEOUT_MS);
@@ -374,6 +375,11 @@ wss.on('connection', (ws, req) => {
         }
         break;
       }
+
+      case 'ping':
+        // Nachfrage nach einer Pause: Steht die Leitung noch?
+        if (allowPing()) send(ws, { type: 'pong' });
+        break;
 
       default:
         break;

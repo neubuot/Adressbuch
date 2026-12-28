@@ -5,6 +5,8 @@
 
 import { useEffect, useMemo, useState } from 'react';
 import { useAppContext } from '../context/AppContext';
+import { getP2PManager } from '../p2p/p2p-manager';
+import { isMailboxEnabled } from '../box/mailbox';
 import { store } from '../store/automerge-store';
 import { isOnline } from '../store/presence';
 import { Page, Section, Avatar } from '../ui/Page';
@@ -35,7 +37,8 @@ import { deleteCustody } from '../trust/custody';
 type Dialog = 'revoke' | 'remove' | null;
 
 export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }) => {
-  const { appState, notify } = useAppContext();
+  const { appState, serviceStatus, notify } = useAppContext();
+  const [trying, setTrying] = useState(false);
   const connection = appState.connections[connectionId];
 
   const [privateValues, setPrivateValues] = useState<Partial<ContactPrivate>>({});
@@ -70,7 +73,11 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
   }
 
   const name = contactName(connection);
-  const state = contactState(connection);
+  const state = contactState(connection, undefined, {
+    follows: appState.follows,
+    mailbox: isMailboxEnabled(),
+    service: serviceStatus === 'online',
+  });
   const isLocal = connection.kind === 'local';
   const card = connection.remoteCard;
   const hasCard = !!card && Object.keys(card).length > 0;
@@ -134,6 +141,13 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
     } else {
       await store.addTagsToConnection(connectionId, [tagId]);
     }
+  };
+
+  const connectNow = () => {
+    setTrying(true);
+    getP2PManager()?.retryNow(connectionId);
+    // Danach sagt der Zustand oben, woran es liegt
+    window.setTimeout(() => setTrying(false), 6000);
   };
 
   const spokenToday = async () => {
@@ -216,6 +230,18 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
         <div className="row-main">
           <p className={`state state-${state.kind}`}>{state.label}</p>
           <p className="small muted">{state.detail}</p>
+          {!isLocal && !isOnline(connectionId) && state.kind !== 'incompatible' && (
+            <div className="actions actions-tight">
+              <button type="button" className="btn btn-s" onClick={connectNow} disabled={trying}>
+                {trying ? 'Wird versucht …' : 'Jetzt verbinden'}
+              </button>
+              {state.kind === 'blocked' && (
+                <a className="btn btn-s" href={href('mehr', 'verbindung')}>
+                  Mein Netz prüfen
+                </a>
+              )}
+            </div>
+          )}
         </div>
       </div>
 
@@ -255,7 +281,7 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
               <span className="tile" aria-hidden="true">
                 <Icon name="map" />
               </span>
-              Karte
+              Route
             </a>
           )}
           {hasCard && (
@@ -283,10 +309,11 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
 
       {isLocal && (
         <div className="note section">
-          <p className="note-title">Noch nicht verbunden</p>
+          <p className="note-title">{state.kind === 'follows' ? 'Auch chatten?' : 'Noch nicht verbunden'}</p>
           <p className="small">
-            Lade {name} ein. Danach hält sich dieser Eintrag von selbst aktuell. Deine Notizen und
-            Tags bleiben erhalten.
+            {state.kind === 'follows'
+              ? `Lade ${name} ein, dich direkt zu verbinden. Dann könnt ihr sicher chatten und euch gegenseitig vorstellen.`
+              : `Lade ${name} ein. Danach hält sich dieser Eintrag von selbst aktuell. Deine Notizen und Tags bleiben erhalten.`}
           </p>
           <div className="actions">
             <a className="btn btn-primary" href={href('verbinden', 'fuer', connectionId)}>
@@ -315,7 +342,9 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
               ? 'Zu diesem Eintrag gibt es noch keine Angaben.'
               : connection.lastSyncAt
                 ? `${name} gibt dir im Moment keine Angaben frei.`
-                : `Die Angaben von ${name} kommen an, sobald ihr beide die App geöffnet habt.`}
+                : isMailboxEnabled()
+                  ? `Die Angaben von ${name} kommen an, sobald ${name} die App das nächste Mal öffnet.`
+                  : `Die Angaben von ${name} kommen an, sobald ihr beide gleichzeitig die App offen habt.`}
           </p>
         )}
         {isLocal && (

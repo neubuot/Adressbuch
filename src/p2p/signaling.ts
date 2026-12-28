@@ -15,6 +15,7 @@ export type SignalingEventType =
   | 'peer-joined'
   | 'peer-left'
   | 'signal'
+  | 'pong'
   | 'error';
 
 export interface SignalingEvent {
@@ -26,6 +27,11 @@ export type SignalingStatus = 'connecting' | 'online' | 'offline';
 
 const MAX_RECONNECT_DELAY_MS = 30000;
 const STABLE_MS = 30000;
+/** So lange darf der Aufbau der Leitung zum Dienst dauern */
+const OPEN_TIMEOUT_MS = 10000;
+/** So lange wartet eine Nachfrage auf ein Lebenszeichen des Dienstes */
+const PONG_TIMEOUT_MS = 4000;
+const PING_INTERVAL_MS = 25000;
 
 export class SignalingClient {
   private ws: WebSocket | null = null;
@@ -37,6 +43,11 @@ export class SignalingClient {
   private stableTimer: number | null = null;
   private rooms = new Set<string>();
   private stopped = false;
+  private openTimer: number | null = null;
+  private pingTimer: number | null = null;
+  private pongTimer: number | null = null;
+  /** Der Dienst beantwortet Nachfragen. Ältere Fassungen tun das nicht. */
+  private answersPing = false;
   /** Nur wer dieses Geheimnis kennt, darf die Kennung dieses Geräts weiterführen */
   private readonly secret = createNonce();
   private status: SignalingStatus = 'connecting';
@@ -58,12 +69,63 @@ export class SignalingClient {
     this.open();
   }
 
-  private handleBrowserOnline = (): void => {
-    if (this.stopped || this.isConnected()) return;
+  private handleBrowserOnline = (): void => this.wake();
+
+  /**
+   * Die App ist wieder vorn oder das Netz hat gewechselt. Handys kappen im
+   * Hintergrund Leitungen, ohne dass der Browser es meldet: Deshalb fragt die
+   * App nach und baut neu auf, wenn nichts zurückkommt.
+   */
+  wake(): void {
+    if (this.stopped) return;
+    if (this.isConnected()) {
+      this.ping();
+      return;
+    }
+    // Ein Aufbau, der schon läuft, hat seine eigene Frist
+    if (this.ws) return;
     this.reconnectAttempts = 0;
     this.clearReconnectTimer();
     this.open();
-  };
+  }
+
+  private ping(): void {
+    if (!this.isConnected()) return;
+    this.sendRaw({ type: 'ping' });
+    if (!this.answersPing || this.pongTimer !== null) return;
+    this.pongTimer = window.setTimeout(() => {
+      this.pongTimer = null;
+      this.reconnectAttempts = 0;
+      this.dropSocket();
+    }, PONG_TIMEOUT_MS);
+  }
+
+  /** Gibt die jetzige Leitung auf und baut gleich eine neue auf */
+  private dropSocket(): void {
+    const socket = this.ws;
+    this.ws = null;
+    this.clearLineTimers();
+    if (socket) {
+      socket.onopen = null;
+      socket.onmessage = null;
+      socket.onclose = null;
+      socket.close();
+    }
+    if (this.stopped) return;
+    this.setStatus('offline');
+    this.clearReconnectTimer();
+    this.open();
+  }
+
+  private clearLineTimers(): void {
+    this.clearStableTimer();
+    if (this.openTimer !== null) clearTimeout(this.openTimer);
+    if (this.pongTimer !== null) clearTimeout(this.pongTimer);
+    if (this.pingTimer !== null) clearInterval(this.pingTimer);
+    this.openTimer = null;
+    this.pongTimer = null;
+    this.pingTimer = null;
+  }
 
   private open(): void {
     if (this.stopped) return;
@@ -79,9 +141,21 @@ export class SignalingClient {
       return;
     }
     this.ws = socket;
+    this.openTimer = window.setTimeout(() => {
+      this.openTimer = null;
+      if (this.ws !== socket || socket.readyState === WebSocket.OPEN) return;
+      // Hängt der Aufbau, gilt er als gescheitert; der nächste Versuch folgt mit Abstand
+      this.ws = null;
+      socket.onclose = null;
+      socket.close();
+      this.setStatus('offline');
+      this.scheduleReconnect();
+    }, OPEN_TIMEOUT_MS);
 
     socket.onopen = () => {
       if (this.ws !== socket) return;
+      if (this.openTimer !== null) clearTimeout(this.openTimer);
+      this.openTimer = null;
       // Erst eine Verbindung, die hält, setzt die Wartezeit zurück
       this.stableTimer = window.setTimeout(() => {
         this.reconnectAttempts = 0;
@@ -92,9 +166,16 @@ export class SignalingClient {
         this.sendRaw({ type: 'join-room', roomCode });
       }
       this.setStatus('online');
+      this.ping();
+      this.pingTimer = window.setInterval(() => {
+        if (document.visibilityState !== 'hidden') this.ping();
+      }, PING_INTERVAL_MS);
     };
 
     socket.onmessage = (event) => {
+      // Jede Nachricht ist ein Lebenszeichen
+      if (this.pongTimer !== null) clearTimeout(this.pongTimer);
+      this.pongTimer = null;
       try {
         this.handleMessage(JSON.parse(event.data));
       } catch (error) {
@@ -109,7 +190,7 @@ export class SignalingClient {
     socket.onclose = () => {
       if (this.ws !== socket) return;
       this.ws = null;
-      this.clearStableTimer();
+      this.clearLineTimers();
       if (this.stopped) return;
       this.setStatus('offline');
       this.scheduleReconnect();
@@ -123,7 +204,7 @@ export class SignalingClient {
     this.stopped = true;
     window.removeEventListener('online', this.handleBrowserOnline);
     this.clearReconnectTimer();
-    this.clearStableTimer();
+    this.clearLineTimers();
     const socket = this.ws;
     this.ws = null;
     if (socket) {
@@ -168,7 +249,14 @@ export class SignalingClient {
     }
   }
 
+  /** Betritt einen Raum neu; das stößt auf beiden Seiten einen neuen Versuch an */
+  rejoinRoom(roomCode: string): void {
+    this.leaveRoom(roomCode);
+    this.joinRoom(roomCode);
+  }
+
   private handleMessage(message: SignalingEvent): void {
+    if (message.type === 'pong') this.answersPing = true;
     const listeners = this.listeners.get(message.type);
     if (listeners) {
       listeners.forEach((listener) => listener(message));

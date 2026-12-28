@@ -3,8 +3,8 @@
  * Adressen, Geburtstage.
  */
 
-import type { Connection, RemoteCard } from '../types';
-import { isOnline } from '../store/presence';
+import { LINK_SOURCE_ID, REPLY_SOURCE_ID, type CardFollow, type Connection, type RemoteCard } from '../types';
+import { getReach, isOnline, type Reach } from '../store/presence';
 
 export function displayNameOfCard(card: RemoteCard | undefined | null): string {
   if (!card) return '';
@@ -80,7 +80,7 @@ export function greetingName(card: RemoteCard | undefined | null, label?: string
   return (card?.nickname || card?.firstName || label || '').trim();
 }
 
-export type ContactStateKind = 'current' | 'waiting' | 'local' | 'incompatible';
+export type ContactStateKind = 'current' | 'waiting' | 'never' | 'blocked' | 'local' | 'follows' | 'incompatible';
 
 export interface ContactState {
   kind: ContactStateKind;
@@ -88,15 +88,62 @@ export interface ContactState {
   detail: string;
 }
 
-/**
- * Zustand eines Kontakts in Alltagssprache
- */
-export function contactState(connection: Connection, online: boolean = isOnline(connection.id)): ContactState {
-  if (connection.kind === 'local') {
+export interface ContactContext {
+  /** Karten, die per Link aktuell gehalten werden */
+  follows?: Record<string, CardFollow>;
+  /** Ist das eigene Postfach eingeschaltet? */
+  mailbox?: boolean;
+  reach?: Reach;
+  /** Hat dieses Gerät Verbindung zum Dienst? */
+  service?: boolean;
+}
+
+/** Einträge ohne direkte Verbindung: getauschte Karten sind mehr als eine Notiz im Telefonbuch */
+function localState(connection: Connection, follows: Record<string, CardFollow> | undefined): ContactState | null {
+  const records = Object.values(connection.records ?? {});
+  const follow = records
+    .filter((record) => record.sourceId === LINK_SOURCE_ID)
+    .map((record) => follows?.[record.externalId])
+    .find(Boolean);
+  if (follow && !follow.gone) {
+    return {
+      kind: 'follows',
+      label: 'Karte getauscht',
+      detail: 'Diese Karte hält sich von selbst aktuell. Für den Chat verbindet euch zusätzlich.',
+    };
+  }
+  if (follow) {
     return {
       kind: 'local',
       label: 'Nicht verbunden',
-      detail: 'Diesen Eintrag hast du selbst angelegt. Er wird nicht automatisch aktualisiert.',
+      detail: 'Diese Karte wurde zurückgezogen. Hier steht der letzte Stand, er wird nicht mehr aktualisiert.',
+    };
+  }
+  if (records.some((record) => record.sourceId === REPLY_SOURCE_ID)) {
+    return {
+      kind: 'local',
+      label: 'Nicht verbunden',
+      detail: 'Diese Karte hast du zugeschickt bekommen. Sie wird nicht automatisch aktualisiert.',
+    };
+  }
+  return null;
+}
+
+/**
+ * Zustand eines Kontakts in Alltagssprache
+ */
+export function contactState(
+  connection: Connection,
+  online: boolean = isOnline(connection.id),
+  { follows, mailbox = true, reach = getReach(connection.id), service = true }: ContactContext = {}
+): ContactState {
+  if (connection.kind === 'local') {
+    const special = localState(connection, follows);
+    if (special) return special;
+    return {
+      kind: 'local',
+      label: 'Nicht verbunden',
+      detail: 'Dieser Eintrag steht nur bei dir. Er wird nicht automatisch aktualisiert.',
     };
   }
   if (connection.incompatible) {
@@ -110,12 +157,39 @@ export function contactState(connection: Connection, online: boolean = isOnline(
   if (online) {
     return { kind: 'current', label: 'Aktuell', detail: 'Ihr seid gerade verbunden. Änderungen kommen sofort an.' };
   }
+  const known = !!connection.lastSyncAt;
+  const later = mailbox
+    ? 'Änderungen an euren Karten kommen trotzdem an, über das Postfach.'
+    : 'Änderungen kommen an, sobald ihr direkt verbunden seid, denn dein Postfach ist ausgeschaltet.';
+  if (service && reach === 'blocked') {
+    return {
+      kind: 'blocked',
+      label: 'Kein direkter Weg',
+      detail: `Ihr habt beide die App offen, aber eines eurer Netze lässt keine direkte Verbindung zu. ${later} Für den Chat geht beide ins selbe WLAN oder wechselt das Netz.`,
+    };
+  }
+  if (service && reach === 'connecting') {
+    return { kind: 'waiting', label: 'Verbindet sich …', detail: 'Die App ist auf der anderen Seite offen. Eure Geräte verbinden sich gerade.' };
+  }
+  const kind = known ? 'waiting' : 'never';
+  // Der Normalfall zwischen zwei Besuchen in der App ist kein Problem und klingt auch nicht so
+  const label = known ? 'Gerade offline' : 'Wartet auf Verbindung';
+  if (!service) {
+    return { kind, label, detail: 'Dein Gerät erreicht gerade den Dienst nicht. Sobald es wieder geht, läuft alles von selbst weiter.' };
+  }
+  if (!known) {
+    return {
+      kind,
+      label,
+      detail: mailbox
+        ? 'Die Angaben kommen an, sobald die andere Person ihre App das nächste Mal öffnet. Du musst nichts tun.'
+        : 'Die Angaben kommen an, sobald ihr beide gleichzeitig die App geöffnet habt, denn dein Postfach ist ausgeschaltet.',
+    };
+  }
   return {
-    kind: 'waiting',
-    // Der Normalfall zwischen zwei Besuchen in der App ist kein Problem und klingt auch nicht so
-    label: connection.lastSyncAt ? 'Gerade offline' : 'Wartet auf Verbindung',
-    detail:
-      'Ihr seid gerade nicht direkt verbunden. Änderungen warten im Postfach oder kommen an, sobald ihr beide die App geöffnet habt.',
+    kind,
+    label,
+    detail: `Die App ist auf der anderen Seite gerade nicht offen. ${later} Zuletzt abgeglichen am ${formatDate(connection.lastSyncAt)}.`,
   };
 }
 

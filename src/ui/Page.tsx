@@ -2,7 +2,7 @@
  * Bausteine für den einheitlichen Seitenaufbau
  */
 
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 import { initialsOf, toneOf } from '../model/contact';
 
 interface PageProps {
@@ -11,12 +11,18 @@ interface PageProps {
   /** Ziel und Beschriftung des Zurück-Links */
   back?: { href: string; label: string };
   action?: React.ReactNode;
+  /** Neuer Schritt in derselben Ansicht: Die Überschrift erhält den Fokus und wird vorgelesen */
+  focusTitle?: boolean;
   children: React.ReactNode;
 }
 
-export const Page: React.FC<PageProps> = ({ title, lead, back, action, children }) => {
+export const Page: React.FC<PageProps> = ({ title, lead, back, action, focusTitle, children }) => {
+  const titleRef = useRef<HTMLHeadingElement>(null);
   useEffect(() => {
     window.scrollTo(0, 0);
+    if (focusTitle) titleRef.current?.focus({ preventScroll: true });
+    // Nur beim Erscheinen, nicht bei jeder Änderung
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   return (
@@ -29,7 +35,9 @@ export const Page: React.FC<PageProps> = ({ title, lead, back, action, children 
           </a>
         )}
         <div className="page-head-row">
-          <h2 className="page-title">{title}</h2>
+          <h2 className="page-title" ref={titleRef} tabIndex={focusTitle ? -1 : undefined}>
+            {title}
+          </h2>
           {action}
         </div>
         {lead && <p className="page-lead">{lead}</p>}

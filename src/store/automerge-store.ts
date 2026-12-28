@@ -592,7 +592,7 @@ export class AutomergeStore {
   /**
    * Legt einen verbundenen Kontakt an
    */
-  async addConnection(id: string, peerPubKey: string, allowedFields: string[]): Promise<void> {
+  async addConnection(id: string, peerPubKey: string, allowedFields: string[], name = ''): Promise<void> {
     await this.change(`Kontakt ${id} hinzugefügt`, (doc) => {
       doc.connections[id] = {
         id,
@@ -601,6 +601,7 @@ export class AutomergeStore {
         allowedFields: [...allowedFields],
         storeRemoteCard: true,
         createdAt: new Date().toISOString(),
+        ...(name ? { knownName: name } : {}),
       };
     });
   }

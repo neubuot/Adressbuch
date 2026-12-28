@@ -42,6 +42,11 @@ export function isIos(): boolean {
   );
 }
 
+/** iPhone im Browser: Links landen hier statt in der App auf dem Home-Bildschirm */
+export function needsAppHint(): boolean {
+  return isIos() && !isStandalone();
+}
+
 export type InstallState = 'installed' | 'promptable' | 'ios' | 'manual';
 
 export function useInstall(): { state: InstallState; install: () => Promise<boolean> } {

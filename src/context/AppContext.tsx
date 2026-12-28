@@ -109,9 +109,36 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       knownReceived = new Set(Object.keys(store.getDoc().received ?? {}));
       knownHandshakes = handshakeStates(store.getDoc());
       setBlock(store.getBlock());
-      setIsLoaded(true);
 
-      if (store.getBlock()) return;
+      if (store.getBlock()) {
+        setIsLoaded(true);
+        return;
+      }
+
+      // Vor der ersten Ansicht anlegen: Wer die App über einen Einladungslink
+      // öffnet, soll keine Meldung verpassen
+      const manager = initP2PManager({ signalingUrl: getSignalingUrl(), boxUrl: getBoxUrl() });
+      unsubscribeStatus = manager.onServiceStatus(setServiceStatus);
+      unsubscribeLink = manager.onLink((event) => {
+        // Die Ansicht zum Verbinden zeigt den Ausgang der eigenen Einladung selbst
+        const shown = window.location.hash.startsWith('#/verbinden');
+        if (event.type === 'refused' && !shown) {
+          showToast('Die Einladung war schon vergeben oder zurückgezogen. Bitte um eine neue.');
+        }
+        if (event.type !== 'linked') return;
+        const viaInvite = event.viaInvite && event.isNew && !(event.current && shown);
+        if (!event.viaIntro && !viaInvite) return;
+        const { connectionId, hosted } = event;
+        // Der Name kommt erst mit der Karte, einen Augenblick nach der Verbindung
+        window.setTimeout(() => {
+          const connection = store.getDoc().connections[connectionId];
+          if (cancelled || !connection) return;
+          const name = displayNameOfCard(connection.remoteCard);
+          if (viaInvite && hosted) showToast(name ? `${name} hat deine Einladung angenommen.` : 'Deine Einladung wurde angenommen.');
+          else showToast(name ? `Du bist jetzt mit ${name} verbunden.` : 'Du bist jetzt mit einem neuen Kontakt verbunden.');
+        }, 1000);
+      });
+      setIsLoaded(true);
 
       await chat
         .load((peer) => !!store.getDoc().connections[peer])
@@ -125,14 +152,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // Den Browser bitten, die Daten nicht von sich aus zu löschen
       void navigator.storage?.persist?.().catch(() => undefined);
 
-      const manager = initP2PManager({ signalingUrl: getSignalingUrl(), boxUrl: getBoxUrl() });
-      unsubscribeStatus = manager.onServiceStatus(setServiceStatus);
-      unsubscribeLink = manager.onLink((event) => {
-        if (event.type !== 'linked' || !event.viaIntro) return;
-        const connection = store.getDoc().connections[event.connectionId];
-        const name = connection ? contactName(connection) : 'der vorgestellten Person';
-        showToast(`Du bist jetzt mit ${name} verbunden.`);
-      });
       await manager.init();
       if (!cancelled) setServiceStatus(manager.getServiceStatus());
     };
