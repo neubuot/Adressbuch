@@ -12,7 +12,7 @@ import { useChat } from '../chat/useChat';
 import { contactName, toneOf } from '../model/contact';
 import { getP2PManager } from '../p2p/p2p-manager';
 import { href } from '../router';
-import { isOnline } from '../store/presence';
+import { getReach, isOnline } from '../store/presence';
 import { ConfirmDialog } from '../ui/Dialog';
 import { Icon, type IconName } from '../ui/Icon';
 import { Avatar, Page, Section } from '../ui/Page';
@@ -153,6 +153,12 @@ export const ChatsView: React.FC = () => {
           </Section>
         )
       )}
+      {linked.length > 0 && Object.keys(appState.connections).length > linked.length && (
+        <p className="small muted section">
+          Jemand fehlt? Chatten könnt ihr, sobald eure Geräte verbunden sind.{' '}
+          <a href={href('verbinden')}>Kontakt für den Chat verbinden</a>
+        </p>
+      )}
     </Page>
   );
 };
@@ -179,7 +185,7 @@ const MessageText: React.FC<{ text: string }> = ({ text }) => (
 );
 
 export const ChatView: React.FC<{ connectionId: string }> = ({ connectionId }) => {
-  const { appState, notify } = useAppContext();
+  const { appState, serviceStatus, notify } = useAppContext();
   const chat = useChat();
   const connection = appState.connections[connectionId];
   const messages = chat.messages(connectionId);
@@ -270,6 +276,8 @@ export const ChatView: React.FC<{ connectionId: string }> = ({ connectionId }) =
   }
 
   const name = contactName(connection);
+  const reach = getReach(connectionId);
+  const service = serviceStatus === 'online';
   const waiting = messages.filter((message) => message.mine && !message.delivered).length;
   const status = typing
     ? 'schreibt gerade …'
@@ -279,7 +287,15 @@ export const ChatView: React.FC<{ connectionId: string }> = ({ connectionId }) =
         ? 'Hat noch eine ältere App'
         : online
           ? 'Verbindung wird aufgebaut …'
-          : 'Gerade nicht da';
+          : connection.incompatible
+            ? 'App-Version passt nicht'
+            : !service
+              ? 'Du bist gerade nicht verbunden'
+              : reach === 'blocked'
+                ? 'Kein direkter Weg'
+                : reach === 'connecting'
+                  ? 'Verbindung wird aufgebaut …'
+                  : 'Gerade nicht da';
 
   const onScroll = () => {
     const box = boxRef.current;
@@ -393,7 +409,11 @@ export const ChatView: React.FC<{ connectionId: string }> = ({ connectionId }) =
         <p className="chat-hint" data-testid="chat-hint">
           {online
             ? `Bei ${name} läuft noch eine App-Version ohne Chat. Sobald sie aktualisiert ist, kommt deine Nachricht an.`
-            : `Schreib ruhig schon los. Deine Nachricht wartet auf deinem Gerät und kommt an, sobald ihr beide die App offen habt.`}
+            : connection.incompatible
+              ? 'Eine eurer Apps ist zu alt. Öffnet sie beide neu, dann kommt deine Nachricht an.'
+              : service && reach === 'blocked'
+                ? `${name} hat die App offen, aber eines eurer Netze lässt keine direkte Verbindung zu. Im selben WLAN oder in einem anderen Netz kommt deine Nachricht an.`
+                : `Schreib ruhig schon los. Deine Nachricht wartet auf deinem Gerät und kommt an, sobald ihr beide die App offen habt.`}
         </p>
       )}
 

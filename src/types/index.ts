@@ -537,6 +537,18 @@ export interface HelloMessage {
   nonce?: string;
   /** Fassung des Identitätsnachweises (siehe p2p/auth.ts) */
   auth?: number;
+  /** Rolle bei einer Einladung: `host` lädt ein, `guest` nimmt an. Zwei Gäste verbinden sich nie miteinander. */
+  invite?: 'host' | 'guest';
+}
+
+/** Nachfrage, ob die direkte Verbindung noch lebt, und die Antwort darauf */
+export interface ProbeMessage {
+  type: 'PING' | 'PONG';
+}
+
+/** "Diese Einladung gilt nicht mehr": Antwort an jemanden, der einen benutzten Code eingibt */
+export interface RefusedMessage {
+  type: 'REFUSED';
 }
 
 /** "Ich bin die Person, die ihr Adressbuch wiederherstellt: Gib mir deinen Teil" */
@@ -688,6 +700,8 @@ export type P2PMessage =
   | IntroMessage
   | IntroAckMessage
   | HelloMessage
+  | ProbeMessage
+  | RefusedMessage
   | AuthMessage
   | RecoverAskMessage
   | PolicyMessage

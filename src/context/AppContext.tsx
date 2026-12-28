@@ -109,9 +109,26 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       knownReceived = new Set(Object.keys(store.getDoc().received ?? {}));
       knownHandshakes = handshakeStates(store.getDoc());
       setBlock(store.getBlock());
-      setIsLoaded(true);
 
-      if (store.getBlock()) return;
+      if (store.getBlock()) {
+        setIsLoaded(true);
+        return;
+      }
+
+      // Vor der ersten Ansicht anlegen: Wer die App über einen Einladungslink
+      // öffnet, soll keine Meldung verpassen
+      const manager = initP2PManager({ signalingUrl: getSignalingUrl(), boxUrl: getBoxUrl() });
+      unsubscribeStatus = manager.onServiceStatus(setServiceStatus);
+      unsubscribeLink = manager.onLink((event) => {
+        if (event.type !== 'linked') return;
+        // In der Ansicht zum Verbinden steht es schon groß auf dem Bildschirm
+        const accepted = event.viaInvite && event.isNew && !window.location.hash.startsWith('#/verbinden');
+        if (!event.viaIntro && !accepted) return;
+        const connection = store.getDoc().connections[event.connectionId];
+        const name = connection ? contactName(connection) : 'der anderen Person';
+        showToast(accepted ? `${name} hat deine Einladung angenommen.` : `Du bist jetzt mit ${name} verbunden.`);
+      });
+      setIsLoaded(true);
 
       await chat
         .load((peer) => !!store.getDoc().connections[peer])
@@ -125,14 +142,6 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
       // Den Browser bitten, die Daten nicht von sich aus zu löschen
       void navigator.storage?.persist?.().catch(() => undefined);
 
-      const manager = initP2PManager({ signalingUrl: getSignalingUrl(), boxUrl: getBoxUrl() });
-      unsubscribeStatus = manager.onServiceStatus(setServiceStatus);
-      unsubscribeLink = manager.onLink((event) => {
-        if (event.type !== 'linked' || !event.viaIntro) return;
-        const connection = store.getDoc().connections[event.connectionId];
-        const name = connection ? contactName(connection) : 'der vorgestellten Person';
-        showToast(`Du bist jetzt mit ${name} verbunden.`);
-      });
       await manager.init();
       if (!cancelled) setServiceStatus(manager.getServiceStatus());
     };

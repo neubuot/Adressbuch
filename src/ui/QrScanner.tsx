@@ -13,6 +13,7 @@ export const QrScanner: React.FC<QrScannerProps> = ({ onResult }) => {
   const videoRef = useRef<HTMLVideoElement>(null);
   const onResultRef = useRef(onResult);
   onResultRef.current = onResult;
+  const lastRef = useRef('');
   const [error, setError] = useState('');
 
   useEffect(() => {
@@ -32,7 +33,9 @@ export const QrScanner: React.FC<QrScannerProps> = ({ onResult }) => {
         context.drawImage(video, 0, 0, canvas.width, canvas.height);
         const image = context.getImageData(0, 0, canvas.width, canvas.height);
         const result = jsQR(image.data, image.width, image.height, { inversionAttempts: 'dontInvert' });
-        if (result?.data) {
+        // Derselbe Code im Bild wird nur einmal gemeldet
+        if (result?.data && result.data !== lastRef.current) {
+          lastRef.current = result.data;
           onResultRef.current(result.data);
         }
       }

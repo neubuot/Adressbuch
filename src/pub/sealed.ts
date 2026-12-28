@@ -147,12 +147,20 @@ export type BoxRequest = (body: { put?: Record<string, string>; get?: Record<str
 const CHUNK = 100;
 
 /** Baut den Zugriff auf den Dienst; große Anfragen werden aufgeteilt */
+/** Nach einem Netzwechsel antwortet manche Anfrage nie: Sie soll nicht alle weiteren aufhalten */
+export function timeLimit(ms = 60000): AbortSignal {
+  const controller = new AbortController();
+  setTimeout(() => controller.abort(), ms);
+  return controller.signal;
+}
+
 export function createBoxRequest(url: string, request: typeof fetch = (...args) => fetch(...args)): BoxRequest {
   const post = async (body: { put?: Record<string, string>; get?: Record<string, string> }): Promise<BoxAnswer> => {
     const response = await request(url, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      signal: timeLimit(),
     });
     if (!response.ok) throw new Error(`Der Dienst antwortet mit ${response.status}`);
     const answer = (await response.json()) as Partial<BoxAnswer>;

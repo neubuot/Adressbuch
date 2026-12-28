@@ -44,7 +44,31 @@ export function onPresence(listener: () => void): () => void {
 
 /** Nach dem Beenden aller Verbindungen */
 export function resetPresence(): void {
-  if (links.size === 0) return;
+  if (links.size === 0 && reaches.size === 0) return;
   links.clear();
+  reaches.clear();
   notify();
+}
+
+// --- Warum gerade keine Verbindung steht ---
+
+/**
+ * - away:       Bei diesem Kontakt ist die App gerade nicht offen.
+ * - connecting: Die App ist drüben offen, der direkte Weg wird gesucht.
+ * - blocked:    Drüben ist die App offen, aber der direkte Weg kam nicht zustande.
+ * - unknown:    Noch nicht bekannt, etwa ohne Internet.
+ */
+export type Reach = 'away' | 'connecting' | 'blocked' | 'unknown';
+
+const reaches = new Map<string, Reach>();
+
+export function setReach(connectionId: string, reach: Reach): void {
+  if (getReach(connectionId) === reach) return;
+  if (reach === 'unknown') reaches.delete(connectionId);
+  else reaches.set(connectionId, reach);
+  notify();
+}
+
+export function getReach(connectionId: string): Reach {
+  return reaches.get(connectionId) ?? 'unknown';
 }

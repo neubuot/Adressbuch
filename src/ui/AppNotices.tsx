@@ -1,11 +1,31 @@
 /** Hinweise, die unabhängig von der Ansicht gelten: Speichern fehlgeschlagen, neue Version */
 
+import { useEffect, useState } from 'react';
 import { useAppContext } from '../context/AppContext';
 import { useUpdateReady } from '../pwa';
 import { href } from '../router';
 
+/** Kurze Aussetzer beim Wechsel des Netzes sind keine Meldung wert */
+const OUTAGE_AFTER_MS = 6000;
+
+/** true, wenn der Dienst schon eine Weile fehlt; zwischen zwei Versuchen zählt die Zeit weiter */
+function useOutage(online: boolean): boolean {
+  const [outage, setOutage] = useState(false);
+  useEffect(() => {
+    if (online) {
+      setOutage(false);
+      return;
+    }
+    const timer = window.setTimeout(() => setOutage(true), OUTAGE_AFTER_MS);
+    return () => clearTimeout(timer);
+  }, [online]);
+  return outage;
+}
+
 export const AppNotices: React.FC = () => {
-  const { saveFailed } = useAppContext();
+  const { saveFailed, serviceStatus, appState } = useAppContext();
+  const outage = useOutage(serviceStatus === 'online');
+  const hasLinked = Object.values(appState.connections).some((connection) => connection.kind !== 'local');
   const updateReady = useUpdateReady();
 
   return (
@@ -22,6 +42,16 @@ export const AppNotices: React.FC = () => {
               Zur Sicherung
             </a>
           </div>
+        </div>
+      )}
+      {outage && hasLinked && (
+        <div className="note notice" role="status">
+          <p className="note-title">{navigator.onLine === false ? 'Du bist offline' : 'Neue Verbindungen gehen gerade nicht'}</p>
+          <p className="small">
+            {navigator.onLine === false
+              ? 'Dein Gerät hat gerade kein Internet. Deine Kontakte kannst du weiter ansehen. Alles andere geht von selbst weiter, sobald es wieder da ist.'
+              : 'Der Dienst, über den sich eure Geräte finden, antwortet nicht. Prüfe deine Internetverbindung. Die App versucht es von selbst weiter.'}
+          </p>
         </div>
       )}
       {updateReady && (

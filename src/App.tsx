@@ -2,9 +2,10 @@
  * App-Gerüst: Titel, Navigation und die jeweils gewählte Ansicht
  */
 
-import { Suspense, lazy, useEffect, useRef, useState } from 'react';
+import { Fragment, Suspense, lazy, useEffect, useRef, useState } from 'react';
 import { AppProvider, useAppContext } from './context/AppContext';
-import { href, useRoute } from './router';
+import { RESTART_EVENT, href, useRoute } from './router';
+import { parseInvite } from './p2p/invites';
 import { ContactsView } from './views/ContactsView';
 import { ContactView } from './views/ContactView';
 import { MyCardView } from './views/MyCardView';
@@ -107,7 +108,8 @@ function renderView(route: string[]): React.ReactNode {
       return second ? <ChatView key={second} connectionId={second} /> : <ChatsView />;
     case 'verbinden':
       if (second === 'fuer' && third) return <ConnectView key={third} forContactId={third} />;
-      return <ConnectView key={second ?? 'neu'} code={second} />;
+      if (second === 'code' || second === 'scannen') return <ConnectView key={second} start={second} />;
+      return <ConnectView key={route.join('/')} code={second} secret={third} />;
     case 'aktuelles':
       return <NewsView />;
     case 'vorstellung':
@@ -155,6 +157,12 @@ function renderView(route: string[]): React.ReactNode {
 }
 
 function AppContent() {
+  const [round, setRound] = useState(0);
+  useEffect(() => {
+    const restart = () => setRound((count) => count + 1);
+    window.addEventListener(RESTART_EVENT, restart);
+    return () => window.removeEventListener(RESTART_EVENT, restart);
+  }, []);
   const { appState, isLoaded, block } = useAppContext();
   const route = useRoute();
   const mainRef = useRef<HTMLElement>(null);
@@ -303,7 +311,7 @@ function AppContent() {
   if (isEmpty && !onboarded && !restoring) {
     return (
       <OnboardingView
-        invited={route[0] === 'verbinden' && !!route[1]}
+        invited={route[0] === 'verbinden' && !!parseInvite(route.join('/'))}
         listInvite={route[0] === 'g' && !!route[1]}
         onDone={() => setOnboarded(true)}
       />
@@ -360,7 +368,9 @@ function AppContent() {
       </nav>
       <main className="shell-main" id="inhalt" ref={mainRef} tabIndex={-1}>
         <AppNotices />
-        <Suspense fallback={<p className="muted">Wird geladen …</p>}>{renderView(route)}</Suspense>
+        <Suspense fallback={<p className="muted">Wird geladen …</p>}>
+          <Fragment key={round}>{renderView(route)}</Fragment>
+        </Suspense>
       </main>
     </div>
   );

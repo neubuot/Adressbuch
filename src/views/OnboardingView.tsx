@@ -7,6 +7,8 @@ import { store } from '../store/automerge-store';
 import { href } from '../router';
 import { Icon } from '../ui/Icon';
 import { LegalLinks } from '../ui/LegalLinks';
+import { InstalledAppHint } from '../ui/InstalledAppHint';
+import { needsAppHint } from '../pwa';
 
 export const OnboardingView: React.FC<{ invited: boolean; listInvite?: boolean; onDone: () => void }> = ({
   invited,
@@ -65,6 +67,8 @@ export const OnboardingView: React.FC<{ invited: boolean; listInvite?: boolean; 
         </ul>
       )}
 
+      {invited && <InstalledAppHint />}
+
       <form className="stack section" onSubmit={submit} noValidate>
         <div className="field">
           <label className="field-label" htmlFor="firstName">
@@ -75,7 +79,7 @@ export const OnboardingView: React.FC<{ invited: boolean; listInvite?: boolean; 
             id="firstName"
             autoComplete="given-name"
             // Auf dem Handy würde die Tastatur den Text verdecken, der die App erklärt
-            autoFocus={invited || listInvite || !window.matchMedia('(pointer: coarse)').matches}
+            autoFocus={(invited && !needsAppHint()) || listInvite || !window.matchMedia('(pointer: coarse)').matches}
             value={firstName}
             onChange={(event) => setFirstName(event.target.value)}
           />

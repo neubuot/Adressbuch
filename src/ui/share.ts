@@ -4,6 +4,9 @@ import { useEffect, useState } from 'react';
 import QRCode from 'qrcode';
 import { useAppContext } from '../context/AppContext';
 
+/** Text, der mit einer Einladung zum Verbinden verschickt wird */
+export const INVITE_TEXT = 'Verbinde dich mit mir im P2P Adressbuch:';
+
 /** Adresse der App ohne Unterseite */
 export function appLink(): string {
   const url = new URL(document.baseURI);

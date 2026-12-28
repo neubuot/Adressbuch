@@ -24,8 +24,14 @@ export function href(...segments: string[]): string {
   return '#/' + segments.map(encodeURIComponent).join('/');
 }
 
+/** Meldet, dass die gerade gezeigte Ansicht noch einmal von vorn beginnen soll */
+export const RESTART_EVENT = 'adressbuch:von-vorn';
+
 export function navigate(...segments: string[]): void {
-  window.location.hash = href(...segments).slice(1);
+  const target = href(...segments);
+  // Dieselbe Adresse löst im Browser nichts aus, etwa „Einladen“ gleich nach einer Verbindung
+  if (window.location.hash === target) window.dispatchEvent(new Event(RESTART_EVENT));
+  else window.location.hash = target.slice(1);
 }
 
 /**

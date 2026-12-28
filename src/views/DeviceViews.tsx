@@ -37,7 +37,11 @@ export const DevicesView: React.FC = () => {
   const manager = useManager();
   const [own, setOwn] = useState<OwnDevices>({ devices: 0, state: null });
   const [code, setCode] = useState('');
-  const [phase, setPhase] = useState<'idle' | 'waiting' | 'number' | 'sending' | 'done' | 'failed'>('idle');
+  const [phase, setPhase] = useState<'idle' | 'waiting' | 'retrying' | 'number' | 'sending' | 'done' | 'failed'>('idle');
+  const [slow, setSlow] = useState(false);
+  // Schon beim Übertragen abgebrochen: Dann kann drüben bereits alles angekommen sein
+  const [sent, setSent] = useState(false);
+  const connecting = phase === 'waiting' || phase === 'retrying';
   const [number, setNumber] = useState('');
   const normalized = normalizeConnectionCode(code);
 
@@ -56,9 +60,17 @@ export const DevicesView: React.FC = () => {
     };
   }, [manager]);
 
+  useEffect(() => {
+    setSlow(false);
+    if (phase !== 'waiting') return;
+    const timer = window.setTimeout(() => setSlow(true), 15000);
+    return () => clearTimeout(timer);
+  }, [phase]);
+
   const start = (event: React.FormEvent) => {
     event.preventDefault();
     if (!manager || normalized.length !== 8) return;
+    setSent(false);
     setNumber('');
     manager.startPairing('giver', normalized);
     setPhase('waiting');
@@ -75,6 +87,7 @@ export const DevicesView: React.FC = () => {
   const confirm = async () => {
     if (!manager) return;
     setPhase('sending');
+    setSent(true);
     if (!(await manager.confirmPairing())) setPhase('failed');
   };
 
@@ -158,14 +171,14 @@ export const DevicesView: React.FC = () => {
                 maxLength={40}
                 value={normalized.length === 8 ? formatConnectionCode(normalized) : code}
                 onChange={(event) => setCode(event.target.value.toUpperCase())}
-                disabled={phase === 'waiting'}
+                disabled={connecting}
               />
             </div>
             <div className="actions">
-              <button type="submit" className="btn btn-primary" disabled={!manager || normalized.length !== 8 || phase === 'waiting'}>
+              <button type="submit" className="btn btn-primary" disabled={!manager || normalized.length !== 8 || connecting}>
                 Verbinden
               </button>
-              {phase === 'waiting' && (
+              {connecting && (
                 <button type="button" className="btn btn-quiet" onClick={cancel}>
                   Abbrechen
                 </button>
@@ -173,13 +186,24 @@ export const DevicesView: React.FC = () => {
             </div>
             {phase === 'waiting' && (
               <p role="status" className="muted">
-                Einen Moment … Die Verbindung zum neuen Gerät wird aufgebaut. Beide müssen die App geöffnet haben.
+                {slow
+                  ? 'Das neue Gerät meldet sich nicht. Ist dort die Seite mit dem Code noch offen? Stimmt der Code?'
+                  : 'Einen Moment … Die Verbindung zum neuen Gerät wird aufgebaut. Beide müssen die App geöffnet haben.'}
               </p>
+            )}
+            {phase === 'retrying' && (
+              <div className="note" role="status">
+                <p className="note-title">Die Geräte finden keinen direkten Weg zueinander</p>
+                <p className="small">
+                  Bring beide ins selbe WLAN. Die App versucht es von selbst weiter, solange beide Seiten offen sind.
+                </p>
+              </div>
             )}
             {phase === 'failed' && (
               <p className="error" role="alert">
-                Das Koppeln ist nicht zustande gekommen. Es wurde nichts übertragen. Prüfe den Code und versuche es
-                noch einmal.
+                {sent
+                  ? 'Die Verbindung brach beim Übertragen ab. Sieh auf dem neuen Gerät nach, ob dein Adressbuch dort schon angekommen ist. Wenn nicht, versuche es noch einmal.'
+                  : 'Das Koppeln ist nicht zustande gekommen. Es wurde nichts übertragen. Prüfe den Code und versuche es noch einmal.'}
               </p>
             )}
           </form>

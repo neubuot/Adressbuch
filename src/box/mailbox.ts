@@ -17,6 +17,7 @@ import { store, type RemovedContact } from '../store/automerge-store';
 import { activeLimit, effectiveFields, projectFields, sanitizeLimit, shareStamp, shareState } from '../utils/policy';
 import { stableHash } from '../utils/hash';
 import { SCHEMA_VERSION, isSchemaCompatible, type Connection } from '../types';
+import { timeLimit } from '../pub/sealed';
 import { deriveChannels, importBoxPrivateKey, openBox, sealBox, type BoxChannels } from './seal';
 
 const STATE_KEY = 'adressbuch.postfach';
@@ -216,6 +217,7 @@ export class Mailbox {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify(body),
+      signal: timeLimit(),
     });
     if (!response.ok) throw new Error(`Postfach antwortet mit ${response.status}`);
     const result = (await response.json()) as BoxResponse;

@@ -94,7 +94,7 @@ export const NewsView: React.FC = () => {
                     </span>
                     <span className="row-sub">
                       {accepted
-                        ? `Ihr werdet verbunden, sobald auch ${name} zugestimmt hat und ihr beide die App geöffnet habt.`
+                        ? `Ihr werdet verbunden, wenn auch ${name} zustimmt und ihr beide gleichzeitig die App offen habt. Im selben WLAN klappt es am sichersten.`
                         : `Vorgestellt am ${formatDate(intro.receivedAt)}. Erst wenn ihr beide zustimmt, werdet ihr verbunden.`}
                     </span>
                     <span className="actions" style={{ marginTop: 'var(--s-2)' }}>

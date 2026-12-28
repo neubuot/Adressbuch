@@ -17,6 +17,9 @@ import { deleteCustody } from '../trust/custody';
 import { ConfirmDialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
 import { StartSteps } from '../ui/StartSteps';
+import { AddContact } from '../ui/AddContact';
+import { OpenInvites } from '../ui/OpenInvites';
+import { isMailboxEnabled } from '../box/mailbox';
 
 const BACKUP_REMINDER_DAYS = 30;
 
@@ -130,7 +133,11 @@ export const ContactsView: React.FC = () => {
 
   const renderHit = ({ connection, matchLabel, matchValue }: (typeof hits)[number]) => {
     const name = contactName(connection);
-    const state = contactState(connection);
+    const state = contactState(connection, undefined, {
+      follows: appState.follows,
+      mailbox: isMailboxEnabled(),
+      service: serviceStatus === 'online',
+    });
     const subtitle = matchLabel ? `${matchLabel}: ${matchValue}` : contactSubtitle(connection);
     const body = (
       <>
@@ -169,7 +176,6 @@ export const ContactsView: React.FC = () => {
   const backupDue =
     connections.length > 0 &&
     (!lastBackup || Date.now() - new Date(lastBackup).getTime() > BACKUP_REMINDER_DAYS * 86400000);
-  const hasLinked = connections.some((connection) => connection.kind !== 'local');
 
   return (
     <Page
@@ -185,16 +191,15 @@ export const ContactsView: React.FC = () => {
               <Icon name="qr" />
               Karte zeigen
             </a>
-            <a className="btn" href={href('verbinden')}>
-              Kontakt verbinden
+            <a className="btn" href={href('verbinden', 'scannen')}>
+              Code scannen
             </a>
-            <a className="btn btn-icon" href={href('neu')} aria-label="Kontakt anlegen" title="Kontakt anlegen">
-              <Icon name="plus" />
-            </a>
+            <AddContact />
           </div>
         )
       }
     >
+      <OpenInvites />
       {connections.length === 0 ? (
         <div className="stack">
           <p>
@@ -390,16 +395,6 @@ export const ContactsView: React.FC = () => {
               </p>
             )}
           </ConfirmDialog>
-
-          {hasLinked && serviceStatus === 'offline' && (
-            <div className="note section">
-              <p className="note-title">Gerade keine Verbindung</p>
-              <p className="small">
-                Deine Kontakte kannst du weiter ansehen. Neue Angaben kommen an, sobald du wieder
-                online bist. Du musst nichts tun.
-              </p>
-            </div>
-          )}
 
           {backupDue && (
             <div className="note section">

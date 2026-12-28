@@ -46,7 +46,9 @@ export class PeerConnection {
         iceTransportPolicy: 'all',
         bundlePolicy: 'max-bundle',
         rtcpMuxPolicy: 'require',
-        iceCandidatePoolSize: 10,
+        // Kein iceCandidatePoolSize: Mit Vorrat meldet Chromium mitunter Wege aus
+        // zwei verschiedenen Anläufen. Sie passen nicht zusammen, und der Aufbau
+        // scheitert (gemessen: 7 von 114 mit Vorrat 10, 0 von 114 ohne).
       },
       // Erhöhe Timeouts für bessere Verbindungsherstellung
       offerOptions: {
