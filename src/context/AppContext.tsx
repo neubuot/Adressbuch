@@ -123,7 +123,7 @@ export const AppProvider: React.FC<{ children: React.ReactNode }> = ({ children 
         // Die Ansicht zum Verbinden zeigt den Ausgang der eigenen Einladung selbst
         const shown = window.location.hash.startsWith('#/verbinden');
         if (event.type === 'refused' && !shown) {
-          showToast('Die Einladung war schon vergeben. Bitte um eine neue.');
+          showToast('Die Einladung war schon vergeben oder zurückgezogen. Bitte um eine neue.');
         }
         if (event.type !== 'linked') return;
         const viaInvite = event.viaInvite && event.isNew && !(event.current && shown);

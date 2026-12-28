@@ -53,8 +53,9 @@ describe('parseInvite', () => {
     expect(parseInvite(`https://adr.sendlabs.de/#/verbinden/ABCDEFGH/${secret}.${tag}`)).toEqual(full);
     expect(parseInvite('https://adr.sendlabs.de/#/verbinden/ABCDEFGH')).toEqual({ code: 'ABCDEFGH' });
     expect(parseInvite(`Verbinde dich mit mir: https://x.de/#/verbinden/ABCDEFGH/${secret}.${tag} Gruß`)).toEqual(full);
-    // Abgeschnitten: Dann bleibt der kurze Code
-    expect(parseInvite(`https://x.de/#/verbinden/ABCDEFGH/${secret}.abc`)).toEqual({ code: 'ABCDEFGH' });
+    // Abgeschnitten: nicht stillschweigend als kurzen Code behandeln
+    expect(parseInvite(`https://x.de/#/verbinden/ABCDEFGH/${secret}.abc`)).toBeNull();
+    expect(parseInvite('https://x.de/#/verbinden/ABCDEFGH/')).toEqual({ code: 'ABCDEFGH' });
     expect(parseInvite(' abcd-efgh ')).toEqual({ code: 'ABCDEFGH' });
     expect(parseInvite('abcd efgh')).toEqual({ code: 'ABCDEFGH' });
     expect(parseInvite('{"roomCode":"ABCDEFGH"}')).toEqual({ code: 'ABCDEFGH' });
@@ -114,7 +115,7 @@ describe('Angebot und Zusage', () => {
     expect(await postAcceptance(box, guest, secret, tag, 'Bert')).toBe('ok');
     expect(await postAcceptance(box, second, secret, tag, 'Clara')).toBe('taken');
     expect(await readAcceptances(box, [secret], tag, host.publicKey)).toEqual({
-      found: [{ secret, publicKey: guest.publicKey, name: 'Bert' }],
+      found: [{ secret, publicKey: guest.publicKey, tag: await keyTag(guest.publicKey), name: 'Bert' }],
       lost: [],
     });
 
@@ -122,7 +123,11 @@ describe('Angebot und Zusage', () => {
     await closeOffer(box, host, { secret, direct: true });
     expect(await lookupInvite(box, key)).toEqual({ status: 'missing' });
     await closeOffer(box, host, { secret });
-    expect(await lookupInvite(box, key)).toEqual({ status: 'closed', publicKey: host.publicKey });
+    expect(await lookupInvite(box, key)).toEqual({ status: 'closed', publicKey: host.publicKey, name: '' });
+    // Vergeben: Es steht dabei, an wen
+    const guestTag = await keyTag(guest.publicKey);
+    await closeOffer(box, host, { secret, guest: guestTag }, 'Anna');
+    expect(await lookupInvite(box, key)).toMatchObject({ status: 'closed', guest: guestTag, name: 'Anna' });
   });
 
   it('lässt niemanden mit dem Link als einladende Person auftreten', async () => {

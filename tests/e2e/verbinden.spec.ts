@@ -217,6 +217,7 @@ test('Wartet niemand, sagt die App das nach kurzer Zeit und bietet Auswege', asy
   await page.getByLabel('Oder Code eintippen').fill('ABCD-EFGH');
   await verbinden(page);
   await expect(page.getByText('Hier wartet gerade niemand')).toBeVisible({ timeout: 20000 });
+  await expect(page.getByText('Stimmt der Code?')).toBeVisible();
   // Ein neuer Versuch darf Hinweis und Auswege nicht für immer verschwinden lassen
   await page.getByRole('button', { name: 'Noch einmal versuchen' }).click();
   await expect(page.getByText('Hier wartet gerade niemand')).toHaveCount(0);
@@ -318,4 +319,90 @@ test('Ohne Netz zurückgezogen: Die App sagt es ehrlich und sperrt den Link spä
     await bert.page.goto(link);
     await expect(bert.page.getByText('Diese Einladung gilt nicht mehr')).toBeVisible({ timeout: 2000 });
   }).toPass({ timeout: 20000 });
+});
+
+test('Zwei Eingeladene, die sich schon kennen, stören einander nicht', async ({ browser }) => {
+  const [anna, bert] = await annaUndBert(browser);
+  const clara = await openApp(browser);
+  await onboard(clara.page, 'Clara', 'Sommer');
+  const first = await invite(bert.page);
+  await clara.page.goto(first.link);
+  await verbinden(clara.page);
+  await verbunden(clara.page).toBeVisible({ timeout: CONNECT_TIMEOUT });
+  await verbunden(bert.page).toBeVisible({ timeout: CONNECT_TIMEOUT });
+
+  // Beide warten mit demselben Code, bevor Anna wieder erreichbar ist
+  const { code } = await invite(anna.page);
+  await anna.context.setOffline(true);
+  for (const { page } of [bert, clara]) {
+    await page.goto('/#/verbinden/code');
+    await page.getByLabel('Oder Code eintippen').fill(code);
+    await verbinden(page);
+  }
+  await bert.page.waitForTimeout(2000);
+  await expect(bert.page.getByRole('heading', { name: 'Ihr seid bereits verbunden' })).toHaveCount(0);
+  await expect(clara.page.getByRole('heading', { name: 'Ihr seid bereits verbunden' })).toHaveCount(0);
+  await anna.context.setOffline(false);
+  await verbunden(anna.page).toBeVisible({ timeout: CONNECT_TIMEOUT });
+  const done = (page: Page) => page.getByRole('heading', { name: 'Verbunden' }).isVisible();
+  await expect.poll(async () => [await done(bert.page), await done(clara.page)].filter(Boolean).length, { timeout: 20000 }).toBe(1);
+});
+
+test('Geht die Antwort auf die Zusage verloren, entsteht der Kontakt trotzdem auf beiden Seiten', async ({ browser }) => {
+  const [anna, bert] = await annaUndBert(browser);
+  const { link } = await invite(anna.page);
+  await send(anna);
+  await anna.page.goto('about:blank');
+  // Die Zusage erreicht den Dienst, die Antwort kommt nicht zurück
+  let lost = 0;
+  await bert.context.route('**/box', async (route) => {
+    if (!Object.keys(JSON.parse(route.request().postData() ?? '{}').put ?? {}).length) return route.continue();
+    await route.fetch();
+    lost++;
+    return route.abort();
+  });
+  await bert.page.goto(link);
+  await verbinden(bert.page);
+  await expect.poll(() => lost, { timeout: 20000 }).toBeGreaterThan(0);
+  await bert.page.goto('about:blank');
+  await anna.page.goto('/');
+  await expect(anna.page.getByRole('link', { name: /Bert Beispiel/ })).toBeVisible({ timeout: 20000 });
+  await anna.page.waitForTimeout(1500);
+  await bert.context.unroute('**/box');
+  await bert.page.goto('/');
+  await expect(bert.page.getByRole('link', { name: /Anna Muster/ })).toBeVisible({ timeout: 20000 });
+});
+
+test('War jemand anderes schneller, bleibt kein einseitiger Kontakt zurück', async ({ browser }) => {
+  const [anna, bert] = await annaUndBert(browser);
+  const { link } = await invite(anna.page);
+  await send(anna);
+  await anna.page.goto('/healthz');
+  await bert.page.goto(link);
+  await verbinden(bert.page);
+  await verbunden(bert.page).toBeVisible({ timeout: 20000 });
+  await bert.page.waitForTimeout(1000);
+  await bert.page.goto('about:blank');
+  // Anna zieht ohne Netz zurück, bevor sie von der Zusage weiß
+  await anna.context.route('**/box', (route) => route.abort());
+  await anna.page.goto('/');
+  await anna.page.getByRole('button', { name: 'Zurückziehen' }).click();
+  await expect(anna.page.getByText('sobald der Dienst erreichbar ist')).toBeVisible({ timeout: 20000 });
+  await anna.context.unroute('**/box');
+  await anna.page.reload();
+  await anna.page.waitForTimeout(2000);
+  await bert.page.goto('/');
+  await expect(bert.page.getByText('Die Einladung war schon vergeben oder zurückgezogen')).toBeVisible({ timeout: 20000 });
+  await expect(bert.page.getByRole('link', { name: /Anna Muster/ })).toHaveCount(0);
+});
+
+test('Ein abgeschnittener Link sagt es und führt zur Eingabe', async ({ browser }) => {
+  const { page } = await openApp(browser);
+  await onboard(page, 'Anna', 'Muster');
+  await page.goto('/#/verbinden/ABCDEFGH/abc');
+  await expect(page.getByText('Dieser Link ist unvollständig')).toBeVisible();
+  await page.getByRole('button', { name: 'Anderen Code eingeben' }).click();
+  await page.getByLabel('Oder Code eintippen').fill('https://adr.example/#/verbinden/ABCDEFGH/abc');
+  await expect(page.getByText('Dieser Link ist unvollständig')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Verbinden', exact: true })).toBeDisabled();
 });

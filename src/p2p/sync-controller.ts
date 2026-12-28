@@ -67,6 +67,8 @@ export interface SyncHost {
   onIncompatible(sessionId: string, connectionId: string): void;
   /** Die einladende Seite hat abgelehnt */
   onRefused(sessionId: string): Promise<void>;
+  /** Die Gegenseite nennt ihre Rolle bei der Einladung, in deren Raum sich beide treffen */
+  onInviteRole(sessionId: string, role: InviteRole): void;
   /** Die Gegenseite führt diesen Kontakt ebenfalls */
   onConfirmed(sessionId: string): void;
   /** Wird aufgerufen, wenn die Verbindung abgewiesen wurde */
@@ -165,6 +167,11 @@ export class SyncController {
     if (!this.ready && this.remoteRole === 'guest' && this.localRole !== 'guest') this.peerConnection.send({ type: 'REFUSED' });
   }
 
+  /** Nennt die eigene Rolle über eine Verbindung, die schon vor der Einladung stand */
+  sendInviteRole(role: InviteRole): void {
+    if (this.ready) this.peerConnection.send({ type: 'INVITE_ROLE', role });
+  }
+
   /** Startet den Ablauf, sobald die direkte Verbindung steht */
   start(): void {
     const invite = this.host.getInviteRole(this.sessionId);
@@ -201,6 +208,9 @@ export class SyncController {
         if (this.authenticated && this.localRole === 'guest' && this.remoteRole !== 'guest') {
           await this.host.onRefused(this.sessionId);
         }
+        break;
+      case 'INVITE_ROLE':
+        if (this.ready && (message.role === 'host' || message.role === 'guest')) this.host.onInviteRole(this.sessionId, message.role);
         break;
       case 'PATCH':
         await this.handlePatch(message.schemaVersion, message.fields, message.until, message.keep, message.at);

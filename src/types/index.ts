@@ -556,6 +556,12 @@ export interface RecoverAskMessage {
   type: 'RECOVER_ASK';
 }
 
+/** Zwei schon Verbundene treffen sich im Raum einer Einladung: Wer von ihnen lädt ein? */
+export interface InviteRoleMessage {
+  type: 'INVITE_ROLE';
+  role: 'host' | 'guest';
+}
+
 export interface AuthMessage {
   type: 'AUTH';
   signature: string;
@@ -705,6 +711,7 @@ export type P2PMessage =
   | ProbeMessage
   | RefusedMessage
   | AuthMessage
+  | InviteRoleMessage
   | RecoverAskMessage
   | PolicyMessage
   | StateHashMessage

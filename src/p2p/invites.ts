@@ -25,6 +25,8 @@ import type { KeyPair } from '../utils/crypto';
 const STORE_KEY = 'adressbuch.einladungen';
 /** Angebote, die beim Dienst noch zu schließen sind */
 const CLOSING_KEY = 'adressbuch.einladungen.schliessen';
+/** Eigene Zusagen, zu denen die einladende Person noch nichts gesagt hat */
+const PENDING_KEY = 'adressbuch.zusagen';
 export const INVITE_TTL_MS = 7 * 24 * 60 * 60 * 1000;
 /** Nur gezeigt, nicht verschickt: Wer gescannt hat, braucht etwas Zeit für den ersten Start */
 export const INVITE_SHOWN_MS = 60 * 60 * 1000;
@@ -120,6 +122,8 @@ export function dropInvite(secret: string): void {
 export interface ClosingOffer {
   secret: string;
   direct?: boolean;
+  /** Wer sie bekommen hat (Kurzform des Schlüssels); fehlt beim Zurückziehen */
+  guest?: string;
 }
 
 export function loadClosing(): ClosingOffer[] {
@@ -141,8 +145,8 @@ function saveClosing(items: ClosingOffer[]): void {
 }
 
 /** Merkt ein Angebot zum Schließen vor; erledigt wird es, sobald der Dienst erreichbar ist */
-export function addClosing(secret: string, direct = false): void {
-  saveClosing([...loadClosing().filter((item) => item.secret !== secret), { secret, ...(direct ? { direct } : {}) }]);
+export function addClosing(secret: string, more: Omit<ClosingOffer, 'secret'> = {}): void {
+  saveClosing([...loadClosing().filter((item) => item.secret !== secret), { secret, ...more }]);
 }
 
 export function dropClosing(secret: string): void {
@@ -153,6 +157,53 @@ export function dropClosing(secret: string): void {
 export function abandonInvites(): void {
   for (const invite of loadInvites()) if (invite.posted !== undefined) addClosing(invite.secret);
   saveInvites([]);
+  savePending([]);
+}
+
+/**
+ * Eine eigene Zusage, bis feststeht, wer die Einladung bekommen hat. War
+ * jemand anderes schneller, soll kein Kontakt stehen bleiben, den die andere
+ * Seite nicht kennt. Ging nur die Antwort verloren, entsteht er nachträglich.
+ */
+export interface PendingAcceptance {
+  secret: string;
+  /** Kurzform des Schlüssels, der einlädt */
+  tag: string;
+  fields: string[];
+  mergeLocalId?: string;
+  at: number;
+  /** Der Kontakt ist hier schon angelegt; `fresh`: Es gab ihn vorher nicht */
+  connectionId?: string;
+  fresh?: boolean;
+}
+
+export function loadPending(now: number = Date.now()): PendingAcceptance[] {
+  try {
+    const parsed: unknown = JSON.parse(localStorage.getItem(PENDING_KEY) || '[]');
+    if (!Array.isArray(parsed)) return [];
+    return (parsed as PendingAcceptance[]).filter(
+      (item) => isSecret(item?.secret) && isKeyTag(item.tag) && Array.isArray(item.fields) && item.at + INVITE_TTL_MS + ANSWER_GRACE_MS > now
+    );
+  } catch {
+    return [];
+  }
+}
+
+function savePending(items: PendingAcceptance[]): void {
+  try {
+    if (items.length === 0) localStorage.removeItem(PENDING_KEY);
+    else localStorage.setItem(PENDING_KEY, JSON.stringify(items.slice(-MAX_INVITES)));
+  } catch {
+    // Dann bleibt es beim Stand nach der Zusage
+  }
+}
+
+export function putPending(item: PendingAcceptance): void {
+  savePending([...loadPending().filter((other) => other.secret !== item.secret), item]);
+}
+
+export function dropPending(secret: string): void {
+  savePending(loadPending().filter((item) => item.secret !== secret));
 }
 
 /** Raum bei der Vermittlung, in dem sich beide über den Link finden */
@@ -184,17 +235,21 @@ export async function postOffer(request: BoxRequest, keyPair: KeyPair, invite: O
 }
 
 /** Macht das Angebot ungültig: angenommen oder zurückgezogen. `direct`: Es geht nur noch direkt. */
-export async function closeOffer(request: BoxRequest, keyPair: KeyPair, { secret, direct }: ClosingOffer): Promise<void> {
+export async function closeOffer(request: BoxRequest, keyPair: KeyPair, { secret, direct, guest }: ClosingOffer, name = ''): Promise<void> {
   const target = await offerSlot(secret);
-  const data = await sealSigned(target, keyPair, { t: direct ? 'direkt' : 'aus', at: Date.now() });
+  const data = await sealSigned(target, keyPair, {
+    t: direct ? 'direkt' : 'aus',
+    at: Date.now(),
+    ...(guest ? { guest, name } : {}),
+  });
   if (!(await request({ put: { [target.slot]: data } })).put[target.slot]) throw new Error('Das Angebot wurde nicht geschlossen');
 }
 
 /** Was die eingeladene Person über die Einladung erfährt */
 export type InviteLookup =
   | { status: 'open'; name: string; publicKey: string; tag: string }
-  /** Schon benutzt oder zurückgezogen */
-  | { status: 'closed'; publicKey: string }
+  /** Zurückgezogen oder vergeben, dann an `guest` */
+  | { status: 'closed'; publicKey: string; name: string; guest?: string }
   | { status: 'expired'; name: string }
   /** Nichts hinterlegt: Dann geht es nur, wenn beide die App offen haben */
   | { status: 'missing' }
@@ -219,9 +274,12 @@ export async function lookupInvite(request: BoxRequest, { secret, tag }: InviteK
   const opened = await openSigned(target, data);
   // Nur die Person, die der Link nennt, kann einladen oder die Einladung schließen
   if (!opened || opened.tag !== tag) return { status: 'missing' };
-  if (opened.content.t === 'aus') return { status: 'closed', publicKey: opened.publicKey };
-  if (opened.content.t !== 'einladung') return { status: 'missing' };
   const name = text(opened.content.name, 120);
+  if (opened.content.t === 'aus') {
+    const { guest } = opened.content;
+    return { status: 'closed', publicKey: opened.publicKey, name, ...(isKeyTag(guest) ? { guest } : {}) };
+  }
+  if (opened.content.t !== 'einladung') return { status: 'missing' };
   const expires = opened.content.expires;
   if (typeof expires !== 'number' || expires <= now) return { status: 'expired', name };
   return { status: 'open', name, publicKey: opened.publicKey, tag: opened.tag };
@@ -255,6 +313,8 @@ export async function postAcceptance(
 export interface Acceptance {
   secret: string;
   publicKey: string;
+  /** Kurzform des Schlüssels */
+  tag: string;
   name: string;
 }
 
@@ -288,7 +348,7 @@ export async function readAcceptances(
     const data = got[accept.slot]?.data;
     const opened = data ? await openSigned(accept, data) : null;
     if (!opened || opened.content.t !== 'zusage' || opened.content.to !== ownTag || opened.publicKey === ownKey) continue;
-    found.push({ secret, publicKey: opened.publicKey, name: text(opened.content.name, 120) });
+    found.push({ secret, publicKey: opened.publicKey, tag: opened.tag, name: text(opened.content.name, 120) });
   }
   return { found, lost };
 }
@@ -313,6 +373,8 @@ export function parseInvite(input: string): Invitation | null {
   const link = trimmed.match(/verbinden\/([A-Za-z0-9]{4}-?[A-Za-z0-9]{4})(?![A-Za-z0-9-])(?:\/([A-Za-z0-9_-]{22})\.([A-Za-z0-9_-]{22})(?![A-Za-z0-9_-]))?/);
   if (link) {
     const code = link[1].replace('-', '').toUpperCase();
+    // Beim Kopieren abgeschnitten: Nur mit dem Code allein käme meist keine Verbindung zustande
+    if (!link[2] && /^\/[^\s/]/.test(trimmed.slice((link.index ?? 0) + link[0].length))) return null;
     return link[2] ? { code, key: { secret: link[2], tag: link[3] } } : { code };
   }
   try {

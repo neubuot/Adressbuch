@@ -216,7 +216,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
 
   const otherCode = () => {
     manager?.endInvite();
-    if (fromLink || start) replaceRoute('verbinden', 'code');
+    if (linkCode || start) replaceRoute('verbinden', 'code');
     setScanned(null);
     setInput('');
     go('share');
@@ -465,7 +465,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
   }
 
   // ---------- Schritt 1: Code eingeben, Freigabe wählen ----------
-  const inviter = lookup?.status === 'open' ? lookup.name : '';
+  const inviter = lookup?.status === 'open' || lookup?.status === 'mine' ? lookup.name : '';
   const early: Problem | null =
     lookup?.status === 'closed' || lookup?.status === 'expired' || lookup?.status === 'own' ? lookup.status : null;
   const letters = input.replace(/[\s-]/g, '');
@@ -478,7 +478,9 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
           : letters.length < 8
             ? `Noch ${8 - letters.length} Zeichen`
             : ''
-        : 'Das ist weder ein Code noch ein Einladungslink aus dem P2P Adressbuch.';
+        : /verbinden\/[A-Za-z0-9]{8}\//.test(input)
+          ? 'Dieser Link ist unvollständig. Kopiere ihn noch einmal ganz.'
+          : 'Das ist weder ein Code noch ein Einladungslink aus dem P2P Adressbuch.';
 
   const picker = (
     <>

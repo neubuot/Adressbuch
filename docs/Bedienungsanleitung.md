@@ -162,8 +162,16 @@ nebeneinander, es geht aber auch aus der Ferne.
    Unter **Kontakte** steht die offene Einladung. Dort schickst du sie noch einmal oder ziehst
    sie zurück. Nimmt die andere Person an, erscheint sie bei deinen Kontakten.
 
-Hast du den QR-Code nur gezeigt und nichts verschickt, gilt er eine Stunde. Der Code zum
-Vorlesen gilt nur, solange die Seite mit dem Code offen ist.
+Hast du den QR-Code nur gezeigt und nichts verschickt, gilt er, solange die Seite offen ist, und
+danach noch bis zu einer Stunde. Der Code zum Vorlesen gilt nur, solange die Seite mit dem Code
+offen ist. Nimmt jemand rechtzeitig an, kommt das auch dann bei dir an, wenn du die App erst nach
+Ablauf wieder öffnest, bis zu 30 Tage später.
+
+Sagen zwei Personen im selben Augenblick zu, bekommt nur eine den Kontakt. Bei der anderen
+verschwindet er wieder, und die App sagt es ihr.
+
+Ziehst du eine Einladung ohne Internet zurück, sperrt die App den Link, sobald sie den Dienst
+wieder erreicht. Die App sagt dir das.
 
 ### Du wurdest eingeladen
 
@@ -629,10 +637,13 @@ Die App sagt auf der Seite, woran es liegt:
 | Meldung | Was hilft |
 | --- | --- |
 | **Hier wartet gerade niemand** | Stimmt der Code? Die andere Person muss die Seite mit dem Code offen haben. Einfacher ist der Einladungslink. |
+| **Die andere Person ist da, ihr Gerät antwortet aber nicht** | Dort ist meist eine andere App vorn oder der Bildschirm aus. Sie soll das Adressbuch nach vorn holen. |
 | **Diese Einladung gilt nicht mehr** | Sie wurde schon benutzt oder zurückgezogen. Bitte um eine neue. |
 | **Diese Einladung ist abgelaufen** | Nach sieben Tagen ist Schluss. Bitte um eine neue. |
+| **Dieser Link ist unvollständig** | Beim Kopieren fehlt der hintere Teil. Kopiere ihn noch einmal ganz. |
 | **Eure Geräte finden keinen direkten Weg** | Nehmt den Link oder QR-Code statt des vorgelesenen Codes, oder geht beide ins selbe WLAN. |
 | **Eine eurer Apps ist zu alt** | Schließt beide die App und öffnet sie neu. |
+| Es passiert nichts, obwohl ihr beide die App offen habt | Vielleicht läuft auf einem Gerät noch eine alte Fassung. Schließt beide die App ganz und öffnet sie neu. |
 | **Der Dienst antwortet gerade nicht** | Prüfe dein Internet. Die App versucht es von selbst weiter. |
 
 - Steht bei einem Kontakt **Kein direkter Weg**, kommen Änderungen trotzdem über das Postfach an.

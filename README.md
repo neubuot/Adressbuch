@@ -646,6 +646,9 @@ Wer gerade verbunden ist, steht nicht im Adressbuch. Das weiß nur das einzelne 
 - Die direkte Verbindung zwischen zwei Geräten ist verschlüsselt (WebRTC/DTLS).
 - Jedes Gerät hat ein Schlüsselpaar; beim Verbinden weist jede Seite per Signatur nach, dass
   ihr der genannte Schlüssel gehört. Neue Kontakte entstehen nur über eine offene Einladung.
+  Der Einladungslink nennt die Kurzform des Schlüssels, der einlädt. Niemand sonst kann sich mit
+  dem Link als einladende Person ausgeben. Beim Annehmen über den Link weist das Gerät nach, dass
+  es ihn kennt. Der Dienst allein kann sich so nicht dazwischenstellen.
   Ausnahme ist eine Vorstellung durch einen gemeinsamen Kontakt, der beide zugestimmt haben.
   Wie verlässlich der dabei genannte Name ist, hängt vom Vertrauen in den Vorstellenden ab.
 - Empfangene Daten werden auf bekannte Textfelder begrenzt.
@@ -725,9 +728,10 @@ Wer gerade verbunden ist, steht nicht im Adressbuch. Das weiß nur das einzelne 
   ist von niemandem außer dem Autor geprüft.
 - Die Daten liegen unverschlüsselt in der Datenbank des Browsers. Wer Zugriff auf das
   entsperrte Gerät hat, kann sie lesen. Die Sicherungsdatei ist verschlüsselt.
-- Wer einen Einladungscode abfängt, solange die Einladung offen ist, könnte sich an Stelle
+- Wer einen Einladungscode oder -link abfängt, solange die Einladung offen ist, könnte sich an Stelle
   der eingeladenen Person verbinden. Deshalb nach dem Verbinden prüfen, ob der richtige Name
-  erscheint, und den Code nur an die gemeinte Person geben.
+  erscheint, und beides nur an die gemeinte Person geben. Beim kurzen
+  Code zum Vorlesen könnte das auch der Dienst selbst, beim Link nicht.
 
 ## Lizenz
 
