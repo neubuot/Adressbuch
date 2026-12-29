@@ -8,16 +8,16 @@ import { onboard, fillCard } from './helpers';
 test('Erster Start fragt nur nach dem Namen; der Titel folgt dem Namen', async ({ page }) => {
   await page.goto('/');
 
-  // Ohne Namen: nur "P2P Adressbuch"
-  await expect(page.locator('h1')).toHaveText('P2P Adressbuch');
-  await expect(page).toHaveTitle('P2P Adressbuch');
+  // Ohne Namen: nur "Adressbuch"
+  await expect(page.locator('h1')).toHaveText('Adressbuch');
+  await expect(page).toHaveTitle('Adressbuch');
   await expect(page.getByRole('button', { name: 'Fertig' })).toBeDisabled();
 
   await onboard(page, 'Ottmar', 'Neuburger');
 
-  // Mit Namen: "P2P Adressbuch von Vorname Nachname" (mit Leerzeichen)
-  await expect(page.locator('h1')).toHaveText('P2P Adressbuch von Ottmar Neuburger');
-  await expect(page).toHaveTitle('P2P Adressbuch von Ottmar Neuburger');
+  // Mit Namen: "Adressbuch von Vorname Nachname" (mit Leerzeichen)
+  await expect(page.locator('h1')).toHaveText('Adressbuch von Ottmar Neuburger');
+  await expect(page).toHaveTitle('Adressbuch von Ottmar Neuburger');
   await expect(page.getByRole('heading', { name: 'Kontakte' })).toBeVisible();
 });
 
@@ -26,10 +26,10 @@ test('Der Titel passt sich an, wenn nur ein Namensteil vorhanden ist', async ({ 
   await onboard(page, 'Max', 'Mustermann');
 
   await fillCard(page, { lastName: '' });
-  await expect(page.locator('h1')).toHaveText('P2P Adressbuch von Max');
+  await expect(page.locator('h1')).toHaveText('Adressbuch von Max');
 
   await fillCard(page, { firstName: '  Erika ', lastName: 'Beispiel' });
-  await expect(page.locator('h1')).toHaveText('P2P Adressbuch von Erika Beispiel');
+  await expect(page.locator('h1')).toHaveText('Adressbuch von Erika Beispiel');
 });
 
 test('Navigation führt zu allen Bereichen und die Zurück-Taste funktioniert', async ({ page }) => {
@@ -83,7 +83,7 @@ test('Die Oberfläche verwendet keine Fachbegriffe', async ({ page }) => {
   for (const path of ['/#/', '/#/verbinden', '/#/karte', '/#/aktuelles', '/#/mehr', '/#/mehr/sicherung', '/#/mehr/export', '/#/mehr/import', '/#/mehr/tags', '/#/mehr/doppelt', '/#/mehr/quellen', '/#/mehr/verbindung']) {
     await page.goto(path);
     await expect(page.locator('h2').first()).toBeVisible();
-    const text = (await page.locator('body').innerText()).replace(/P2P Adressbuch/g, '');
+    const text = (await page.locator('body').innerText()).replace(/Adressbuch/g, '');
     expect(text, `Fachbegriff auf ${path}`).not.toMatch(/\b(Peer|Fingerprint|Raumcode|Raum-Code|Sync|Synchronisation|Policy|Signaling|WebRTC|P2P)\b/i);
   }
 });

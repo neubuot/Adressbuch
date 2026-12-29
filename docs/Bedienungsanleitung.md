@@ -1,8 +1,8 @@
-# Bedienungsanleitung P2P Adressbuch
+# Bedienungsanleitung Adressbuch
 
-Stand: App-Version 0.14.0 (Dezember 2026)
+Stand: App-Version 0.15.0 (Dezember 2026)
 
-Das P2P Adressbuch ist ein Adressbuch, das sich selbst aktuell hält. Jeder pflegt nur seine
+Das ist ein Adressbuch, das sich selbst aktuell hält. Jeder pflegt nur seine
 eigene Kontaktkarte und legt für jeden Kontakt fest, was dieser davon sehen darf. Ändert
 jemand seine Nummer oder Adresse, steht sie bei allen verbundenen Kontakten von selbst richtig.
 
@@ -49,14 +49,15 @@ eigenen Geräten. Die Daten gehen direkt von Gerät zu Gerät.
 ### Das Adressbuch öffnen
 
 1. Öffne die Adresse im Browser.
-2. Trag deinen Vor- und Nachnamen ein und tippe auf **Fertig**.
+2. Trag deinen Namen ein, am besten auch gleich deine Handynummer, und tippe auf **Fertig**.
 
-Das ist alles. Telefon, Adresse und die übrigen Angaben ergänzt du später unter **Meine Karte**.
+Das ist alles. Adresse, E-Mail und die übrigen Angaben ergänzt du später unter **Meine Karte**.
 
-Unter **Kontakte** zeigt dir **So legst du los** danach vier Schritte: Karte ausfüllen, die
-erste Karte tauschen, Kontakte aus dem Telefonbuch holen und die App auf den Startbildschirm
-legen. Was erledigt ist, bekommt einen Haken. Mit **Nicht mehr zeigen** blendest du die Liste
-aus, sobald du den ersten Kontakt hast.
+Unter **Kontakte** zeigt dir **Dein nächster Schritt** danach, was sich als Nächstes lohnt: Karte
+ausfüllen, die erste Karte tauschen, Kontakte aus dem Telefonbuch holen und die App auf den
+Startbildschirm legen. Auf dem iPhone steht dafür im Browser ein eigener Hinweis mit **So geht
+der Umzug**. Unter **Übrige Schritte** siehst du auch, was schon erledigt ist. Mit **Nicht
+mehr zeigen** blendest du das aus, sobald du den ersten Kontakt hast.
 
 Hast du schon ein Adressbuch, tippe beim ersten Start auf **Ich habe schon ein Adressbuch**.
 Dort gibt es drei Wege:
@@ -76,9 +77,22 @@ funktioniert auch ohne Internet.
 - **Android (Chrome):** Unter **Mehr** auf **Installieren** tippen. Alternativ im Browsermenü
   (⋮) „App installieren“ wählen.
 - **iPhone und iPad (Safari):** Unten auf **Teilen** tippen (das Quadrat mit dem Pfeil nach
-  oben), dann **Zum Home-Bildschirm** und **Hinzufügen**.
+  oben), dann **Zum Home-Bildschirm** und **Hinzufügen**. Mach das am besten, bevor du dein
+  Adressbuch anlegst (siehe unten).
 - **Computer (Chrome, Edge):** Unter **Mehr** auf **Installieren** klicken oder das
   Installationssymbol rechts in der Adresszeile verwenden.
+
+### iPhone: Adressbuch auf den Home-Bildschirm umziehen
+
+Safari kann gespeicherte Daten löschen, wenn du eine Seite eine Woche lang nicht nutzt. Für Apps
+auf dem Home-Bildschirm gilt das nicht. Sie beginnen aber mit einem **eigenen, leeren Adressbuch**.
+Hast du in Safari schon eines angelegt, nimm es mit. Deine Chats kommen nicht mit, sie stehen nicht in der Sicherung.
+
+1. In Safari unter **Mehr → Daten sichern und wiederherstellen** eine Sicherung speichern.
+2. Auf **Teilen** tippen, dann **Zum Home-Bildschirm** und **Hinzufügen**.
+3. Die App vom Home-Bildschirm öffnen, **Ich habe schon ein Adressbuch** wählen und die Sicherung
+   wiederherstellen.
+4. Danach nur noch die App vom Home-Bildschirm nutzen, nicht mehr Safari.
 
 > **Wichtig:** Dein Adressbuch liegt nur auf diesem Gerät. Lege gleich am Anfang eine
 > Sicherung an ([Abschnitt 18](#18-daten-sichern-und-wiederherstellen)).
@@ -95,7 +109,7 @@ Die App hat fünf Bereiche. Auf dem Handy stehen sie unten, am Computer links.
 | **Chat** | Deine Gespräche unter vier Augen, direkt von Gerät zu Gerät ([Abschnitt 15](#15-chat-unter-vier-augen)) |
 | **Aktuelles** | Neue Karten, was sich bei deinen Kontakten geändert hat, Geburtstage, lange nicht gesprochen, Vorstellungen |
 | **Meine Karte** | Deine Karte zum Zeigen und deine eigenen Angaben, die du anderen freigeben kannst |
-| **Mehr** | Sicherung, Geräte, Links, Listen, Anschriften, Import und Export, Einstellungen, Impressum, Datenschutz |
+| **Mehr** | Oben, was man oft braucht: Kontakte übernehmen, Links, Listen, Sicherung, Geräte. Unter **Weitere Funktionen** steht der Rest, auch das Postfach. Darunter folgen Darstellung, Impressum und Datenschutz |
 
 Oben rechts steht in jeder Ansicht der orange Knopf **Freunde einladen**
 ([Abschnitt 8](#8-freunde-einladen)).
@@ -151,10 +165,12 @@ nebeneinander, es geht aber auch aus der Ferne.
 
 ### Du lädst ein
 
-1. Tippe auf **Kontakte → + → Einladen und verbinden** (oder **Freunde einladen → Einladen und gleich
-   verbinden**).
+1. Tippe auf **Kontakte → + → Andere Wege → Einladen und verbinden** (oder **Freunde einladen → Andere
+   Wege → Einladen und gleich verbinden**).
 2. Wähle, was die andere Person von dir sehen darf, zum Beispiel **Nur Name und Telefon**,
-   **Privat** oder **Beruflich**, und tippe auf **Weiter: Code zeigen**.
+   **Privat** oder **Beruflich**, und tippe auf **Weiter: Code zeigen**. Kann dich die
+   andere Person mit dieser Auswahl noch nicht erreichen, sagt dir das die App. Gehört die
+   Handynummer zur Auswahl, trägst du sie gleich dort ein.
 3. Die andere Person scannt den QR-Code mit ihrer Handykamera. Ist sie nicht in der Nähe,
    tippe auf **Link teilen** und schick ihr den Link per Nachricht oder E-Mail. Am Telefon
    kannst du auch den achtstelligen Code vorlesen.
@@ -175,14 +191,15 @@ wieder erreicht. Die App sagt dir das.
 
 ### Du wurdest eingeladen
 
-1. Scanne den Code mit der Kamera oder öffne den Link. Wer die App noch nicht hat, nennt kurz
-   seinen Namen. Oben steht, von wem die Einladung kommt.
+1. Scanne den Code mit der Kamera oder öffne den Link. Wer die App noch nicht hat, trägt kurz
+   Name und Handynummer ein. Oben steht, von wem die Einladung kommt.
 2. Wähle, was die andere Person von dir sehen darf, und tippe auf **Verbinden**.
 3. In der App: **Kontakte → Code scannen**. Dort kannst du auch einen Code eintippen oder einen
    Link einfügen.
 
 Es erscheint **Verbunden**, auch wenn die andere Person gerade nicht da ist. Ihre Angaben kommen
-an, sobald sie die App das nächste Mal öffnet.
+an, sobald sie die App das nächste Mal öffnet. Darunter steht, was die andere Person jetzt wirklich
+von dir sieht, zum Beispiel „Name und Handynummer“.
 
 > **iPhone:** Ein Link öffnet sich immer in Safari, nicht in der App auf dem Home-Bildschirm.
 > Kopiere ihn dann, öffne die App vom Home-Bildschirm und füge ihn unter **Code scannen** ein.
@@ -255,7 +272,7 @@ Ein Tipp auf den Namen öffnet den Kontakt. Dort findest du:
 
 ### Einen Kontakt von Hand anlegen
 
-Unter **Kontakte** auf **+** tippen, Name und Nummer eintragen, **Anlegen**. Gibt es schon einen
+Unter **Kontakte → + → Kontakt anlegen** Name und Nummer eintragen, dann **Anlegen**. Gibt es schon einen
 ähnlichen Eintrag, weist die App darauf hin. Solche Einträge pflegst du selbst, bis du die
 Person einlädst.
 
@@ -283,7 +300,8 @@ Unter **Aktuelles** siehst du auf einen Blick:
 
 - **Neue Karten:** wer dir seine Karte zurückgeschickt hat ([Abschnitt 10](#10-meine-karte-als-link)).
 - **Änderungen:** zum Beispiel „Anna hat die Mobilnummer geändert“, mit altem und neuem Wert.
-  Die Liste lässt sich leeren. Die Angaben deiner Kontakte bleiben dabei unverändert.
+  Mit **Ins Telefonbuch** übernimmst du die neuen Angaben gleich ins Telefonbuch deines Handys.
+  Von selbst ändert sich dort nichts. Die Liste lässt sich leeren. Die Angaben deiner Kontakte bleiben dabei unverändert.
 - **Geburtstage in den nächsten 30 Tagen:** Am Tag selbst steht **Gratulieren** daneben. Die App
   schlägt einen Text vor, den du ändern und per WhatsApp, SMS oder E-Mail senden kannst.
 - **Lange nicht gesprochen:** Kontakte, bei denen „Zuletzt gesprochen am“ weit zurückliegt.
@@ -297,11 +315,13 @@ Unter **Aktuelles** siehst du auf einen Blick:
 ## 8. Freunde einladen
 
 Je mehr deiner Kontakte mitmachen, desto seltener stimmt eine Nummer oder Adresse nicht mehr.
-Tippe dazu oben rechts auf den orangen Knopf **Freunde einladen**. Die App fragt, wie du
-einladen möchtest:
+Tippe dazu oben rechts auf den orangen Knopf **Freunde einladen**:
 
-- **Meine Karte zeigen oder schicken:** der schnellste Weg. Die andere Person braucht keine App
+- **Meine Karte schicken:** der schnellste Weg. Die andere Person braucht keine App
   und kann dir ihre Karte gleich zurückschicken ([Abschnitt 10](#10-meine-karte-als-link)).
+
+Unter **Andere Wege** gibt es außerdem:
+
 - **Nur die App empfehlen:** Du schickst einen Link zur App, als Nachricht, kopiert oder als
   QR-Code. Es gehen keine Angaben von dir mit, und ihr seid danach nicht verbunden. Wer den
   Link öffnet, legt sein eigenes Adressbuch an.
@@ -382,7 +402,7 @@ deinen Kontakten. Eine Liste fasst höchstens 200 Mitglieder.
 
 ## 12. Postanschriften einsammeln
 
-Für Einladungen, Weihnachtspost oder den Vereinsbrief: **Mehr → Postanschriften einsammeln**
+Für Einladungen, Weihnachtspost oder den Vereinsbrief: **Mehr → Weitere Funktionen → Postanschriften einsammeln**
 oder in der Kontaktliste **Auswählen** und dann **Postanschriften einsammeln**.
 
 1. Anlass benennen, zum Beispiel „Hochzeitseinladungen“, und Kontakte auswählen.
@@ -461,7 +481,7 @@ Nachweis noch nicht eingeschaltet ist, gelten eure Unterschriften trotzdem.
 ### Den Beleg speichern und prüfen
 
 Mit **Beleg speichern** bekommst du eine Datei mit Text, Foto, Namen, Unterschriften und Nachweis.
-Wer sie hat, kann sie unter **Mehr → Handschläge → Beleg prüfen** ansehen, auch ohne eigenes
+Wer sie hat, kann sie unter **Mehr → Weitere Funktionen → Handschläge → Beleg prüfen** ansehen, auch ohne eigenes
 Adressbuch. Die Datei bleibt dabei auf dem Gerät.
 
 - Der Beleg zeigt, dass beide demselben Text zugestimmt haben und spätestens wann.
@@ -469,7 +489,7 @@ Adressbuch. Die Datei bleibt dabei auf dem Gerät.
 - Schreibt das Gesetz eine Form vor, etwa die Schriftform oder einen Notar, reicht ein
   Handschlag nicht.
 
-Entfernst du den Kontakt, bleiben abgemachte Handschläge unter **Mehr → Handschläge** erhalten.
+Entfernst du den Kontakt, bleiben abgemachte Handschläge unter **Mehr → Weitere Funktionen → Handschläge** erhalten.
 Offene Vorschläge verfallen.
 
 ---
@@ -541,15 +561,15 @@ entscheidest du selbst.
 
 ### Aufräumen
 
-- **Mehr → Doppelte Einträge:** Paare, die vermutlich dieselbe Person sind. Zusammenführen
+- **Mehr → Weitere Funktionen → Doppelte Einträge:** Paare, die vermutlich dieselbe Person sind. Zusammenführen
   oder als verschiedene Personen bestätigen. Beim Kontakt steht danach **Wieder trennen**.
-- **Mehr → Übernommene Kontakte:** woher deine Kontakte stammen, welche Quelle bei
+- **Mehr → Weitere Funktionen → Übernommene Kontakte:** woher deine Kontakte stammen, welche Quelle bei
   Abweichungen gilt, und einen Import als Ganzes zurücknehmen.
-- **Mehr → Tags:** Tags anlegen, umbenennen und löschen.
+- **Mehr → Weitere Funktionen → Tags:** Tags anlegen, umbenennen und löschen.
 
 ### Exportieren
 
-Unter **Mehr → Kontakte exportieren** speicherst du deine Kontakte als Tabelle (CSV),
+Unter **Mehr → Weitere Funktionen → Kontakte exportieren** speicherst du deine Kontakte als Tabelle (CSV),
 Kontaktdatei (vCard) oder JSON, auf Wunsch nur bestimmte Tags.
 
 ---
@@ -587,7 +607,7 @@ Die Datei ist mit deinem Passwort verschlüsselt. **Ohne das Passwort lässt sie
 nach vielen Änderungen. Unter **Mehr** siehst du, wann du zuletzt gesichert hast.
 
 **Wiederherstellen,** zum Beispiel auf einem neuen Gerät: App öffnen, beim Einstieg
-**Ich habe schon ein Adressbuch und möchte eine Sicherung wiederherstellen** wählen, Datei
+**Ich habe schon ein Adressbuch** und dann **Ich möchte eine Sicherung wiederherstellen** wählen, Datei
 auswählen, Passwort eingeben. Deine Kontakte verbinden sich danach von selbst wieder.
 
 ---
@@ -595,7 +615,7 @@ auswählen, Passwort eingeben. Deine Kontakte verbinden sich danach von selbst w
 ## 19. Wiederherstellung über Vertraute
 
 Zusätzlich zur Sicherungsdatei kannst du Menschen, denen du vertraust, zu deiner Absicherung
-machen: **Mehr → Wiederherstellung über Vertraute**. Du wählst zwei bis sieben verbundene
+machen: **Mehr → Weitere Funktionen → Wiederherstellung über Vertraute**. Du wählst zwei bis sieben verbundene
 Kontakte und legst fest, wie viele davon helfen müssen, zum Beispiel 2 von 3.
 
 - Dein Adressbuch wird verschlüsselt hinterlegt. Der Schlüssel wird in Teile zerlegt, und
@@ -620,7 +640,7 @@ die richtige Person danach fragt. Ruf an oder sprich persönlich mit ihr.
 Unter **Mehr** findest du außerdem:
 
 - **Darstellung:** **Hell**, **Dunkel** oder **Wie das Gerät**.
-- **Postfach:** Mit **Postfach nutzen** warten Änderungen verschlüsselt auf Kontakte, die
+- **Postfach** (unter **Weitere Funktionen**): Mit **Postfach nutzen** warten Änderungen verschlüsselt auf Kontakte, die
   gerade nicht online sind. Schaltest du es aus, kommen Änderungen nur an, wenn ihr beide
   gleichzeitig online seid.
 - **So funktioniert es:** eine kurze Erklärung der App.
@@ -648,7 +668,7 @@ Die App sagt auf der Seite, woran es liegt:
 
 - Steht bei einem Kontakt **Kein direkter Weg**, kommen Änderungen trotzdem über das Postfach an.
   Nur der Chat braucht den direkten Weg. **Jetzt verbinden** versucht es sofort noch einmal.
-- Unter **Mehr → Verbindung prüfen** siehst du, ob dein Netz direkte Verbindungen zulässt. Im
+- Unter **Mehr → Weitere Funktionen → Verbindung prüfen** siehst du, ob dein Netz direkte Verbindungen zulässt. Im
   Mobilfunk und in Firmennetzen ist das oft nicht der Fall. Dann hilft ein anderes Netz,
   zum Beispiel das WLAN zu Hause.
 
@@ -661,7 +681,7 @@ die App öffnet. Ist das **Postfach** ausgeschaltet, müsst ihr beide gleichzeit
 
 Das andere Gerät ist gerade nicht erreichbar. Die Nachricht geht hinaus, sobald ihr beide die App
 offen habt. Steht oben „Hat noch eine ältere App“, muss die andere Person zuerst aktualisieren.
-Kommt trotz offener App auf beiden Seiten nichts an, hilft **Mehr → Verbindung prüfen**.
+Kommt trotz offener App auf beiden Seiten nichts an, hilft **Mehr → Weitere Funktionen → Verbindung prüfen**.
 
 ### Die App zeigt noch die alte Fassung
 

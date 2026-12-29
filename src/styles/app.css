@@ -2278,3 +2278,15 @@ label.row:hover {
   background: var(--c-accent);
   color: var(--c-on-accent);
 }
+
+/* ---------- Einstieg ---------- */
+
+.numbered {
+  margin-top: var(--s-3);
+  padding-left: 1.25rem;
+  list-style: decimal;
+}
+
+.steps > .group {
+  margin: 0 var(--s-4) var(--s-3);
+}

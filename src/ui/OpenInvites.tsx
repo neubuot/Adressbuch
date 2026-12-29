@@ -7,11 +7,11 @@ import { buildInviteLink } from '../config';
 import { inviteToken } from '../p2p/invites';
 import { contactName, formatDate } from '../model/contact';
 import type { OpenInvite } from '../p2p/invites';
-import { INVITE_TEXT, useShareLink } from './share';
+import { inviteText, useShareLink } from './share';
 
 const Entry: React.FC<{ invite: OpenInvite; onCancel: () => void }> = ({ invite, onCancel }) => {
   const { appState } = useAppContext();
-  const { share } = useShareLink(buildInviteLink(invite.code, inviteToken(invite)), INVITE_TEXT);
+  const { share } = useShareLink(buildInviteLink(invite.code, inviteToken(invite)), inviteText(appState.myCard));
   const entry = invite.mergeLocalId ? appState.connections[invite.mergeLocalId] : undefined;
   return (
     <li className="open-invite">

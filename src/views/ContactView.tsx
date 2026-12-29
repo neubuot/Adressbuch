@@ -681,7 +681,7 @@ export const ContactView: React.FC<{ connectionId: string }> = ({ connectionId }
             {handshakes.length > 0 && (
               <p>
                 {handshakes.some((item) => stateOf(item) === 'agreed')
-                  ? 'Abgemachte Handschläge bleiben dir unter „Mehr“ erhalten. Offene Vorschläge verfallen.'
+                  ? 'Abgemachte Handschläge bleiben dir unter „Mehr → Weitere Funktionen“ erhalten. Offene Vorschläge verfallen.'
                   : 'Offene Handschläge verfallen.'}
               </p>
             )}

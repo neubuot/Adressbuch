@@ -4,7 +4,7 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
-import { openApp, onboard, fillCard, connect, sectionByTitle } from './helpers';
+import { openApp, onboard, fillCard, connect, sectionByTitle, openMore } from './helpers';
 
 /**
  * Wartet, bis die App einen Stand im Postfach abgelegt hat. Erst nach dem
@@ -107,7 +107,7 @@ test('Postfach ausgeschaltet: nichts wird abgelegt, nichts abgeholt', async ({ b
   await connect(otto.page, anna.page, 'Nur Name und Telefon', 'Nur Name und Telefon');
 
   // Anna schaltet das Postfach aus und schließt die App
-  await anna.page.goto('/#/mehr');
+  await openMore(anna.page);
   await expect(anna.page.getByLabel(/Postfach nutzen/)).toBeChecked();
   await anna.page.getByLabel(/Postfach nutzen/).uncheck();
   await anna.page.close();
@@ -130,7 +130,7 @@ test('Postfach ausgeschaltet: nichts wird abgelegt, nichts abgeholt', async ({ b
   expect(boxRequests).toHaveLength(0);
 
   // Wieder eingeschaltet: Der wartende Stand kommt an
-  await again.goto('/#/mehr');
+  await openMore(again);
   await again.getByLabel(/Postfach nutzen/).check();
   await again.goto('/#/');
   await again.getByRole('link', { name: /Otto Vermittler/ }).click();

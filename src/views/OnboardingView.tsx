@@ -1,23 +1,47 @@
 /**
- * Einstieg beim ersten Start: Name eintragen, fertig.
+ * Einstieg beim ersten Start: Name und, wenn man mag, die Handynummer.
  */
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
+import { useManager } from '../context/useManager';
+import type { Invitation } from '../p2p/invites';
+import type { P2PManager } from '../p2p/p2p-manager';
 import { store } from '../store/automerge-store';
 import { href } from '../router';
 import { Icon } from '../ui/Icon';
 import { LegalLinks } from '../ui/LegalLinks';
 import { InstalledAppHint } from '../ui/InstalledAppHint';
+import { IosStartHint } from '../ui/IosHints';
 import { needsAppHint } from '../pwa';
 
-export const OnboardingView: React.FC<{ invited: boolean; listInvite?: boolean; onDone: () => void }> = ({
-  invited,
+export const OnboardingView: React.FC<{ invitation?: Invitation | null; listInvite?: boolean; onDone: () => void }> = ({
+  invitation,
   listInvite,
   onDone,
 }) => {
   const [firstName, setFirstName] = useState('');
   const [lastName, setLastName] = useState('');
+  const [phoneMobile, setPhoneMobile] = useState('');
   const [saving, setSaving] = useState(false);
+  const [lookup, setLookup] = useState<Awaited<ReturnType<P2PManager['lookupInvite']>> | null>(null);
+  const manager = useManager();
+  const invited = !!invitation;
+
+  // Von wem die Einladung kommt, soll man wissen, bevor man etwas eintippt
+  const secret = invitation?.key?.secret;
+  const tag = invitation?.key?.tag;
+  useEffect(() => {
+    if (!manager || !secret || !tag) return;
+    let stopped = false;
+    void manager.lookupInvite({ secret, tag }).then((found) => {
+      if (!stopped) setLookup(found);
+    });
+    return () => {
+      stopped = true;
+    };
+  }, [manager, secret, tag]);
+  const inviter = lookup?.status === 'open' ? lookup.name : '';
+  const over = lookup?.status === 'closed' || lookup?.status === 'expired';
 
   const canSubmit = firstName.trim() !== '' || lastName.trim() !== '';
 
@@ -25,7 +49,7 @@ export const OnboardingView: React.FC<{ invited: boolean; listInvite?: boolean; 
     event.preventDefault();
     if (!canSubmit) return;
     setSaving(true);
-    await store.updateMyCard({ firstName, lastName });
+    await store.updateMyCard({ firstName, lastName, phoneMobile });
     onDone();
   };
 
@@ -35,26 +59,28 @@ export const OnboardingView: React.FC<{ invited: boolean; listInvite?: boolean; 
         <circle cx="206" cy="256" r="92" fill="none" stroke="currentColor" strokeWidth="22" />
         <circle cx="340" cy="256" r="46" fill="var(--c-accent)" />
       </svg>
-      <h1 className="welcome-name">P2P Adressbuch</h1>
+      <h1 className="welcome-name">Adressbuch</h1>
       <p className="welcome-claim">
         {listInvite
           ? 'Du wurdest in eine gemeinsame Liste eingeladen'
           : invited
-            ? 'Du wurdest eingeladen'
+            ? inviter
+              ? `${inviter} lädt dich ein`
+              : 'Du wurdest eingeladen'
             : 'Das Adressbuch, das sich selbst aktuell hält'}
       </p>
       <p className="page-lead">
         {listInvite
           ? 'Jeder hält dort seinen eigenen Eintrag aktuell. Sag kurz, wie du heißt, dann geht es weiter zur Liste.'
           : invited
-            ? 'Jemand möchte Kontaktdaten mit dir tauschen, die immer stimmen. Sag kurz, wie du heißt, dann geht es weiter zum Verbinden.'
+            ? 'Tauscht Kontaktdaten, die immer stimmen. Trag dich kurz ein, dann geht es weiter zum Verbinden. Ohne Konto, ohne Passwort.'
             : 'Jeder pflegt nur seine eigene Karte. Zieht jemand um oder wechselt die Nummer, steht es bei dir automatisch richtig.'}
       </p>
       {!invited && !listInvite && (
         <ul className="benefits">
           <li>
             <Icon name="check" size={20} />
-            Karte zeigen, scannen lassen, fertig
+            Neue Nummer? Einmal ändern, deine Kontakte haben sie
           </li>
           <li>
             <Icon name="check" size={20} />
@@ -67,7 +93,13 @@ export const OnboardingView: React.FC<{ invited: boolean; listInvite?: boolean; 
         </ul>
       )}
 
+      {over && (
+        <p className="note section" role="status">
+          Diese Einladung gilt nicht mehr. Bitte um eine neue. Dein Adressbuch kannst du trotzdem schon anlegen.
+        </p>
+      )}
       {invited && <InstalledAppHint />}
+      {!invited && !listInvite && <IosStartHint />}
 
       <form className="stack section" onSubmit={submit} noValidate>
         <div className="field">
@@ -95,6 +127,24 @@ export const OnboardingView: React.FC<{ invited: boolean; listInvite?: boolean; 
             value={lastName}
             onChange={(event) => setLastName(event.target.value)}
           />
+        </div>
+        <div className="field">
+          <label className="field-label" htmlFor="phoneMobile">
+            Handynummer <span className="muted">(freiwillig)</span>
+          </label>
+          <input
+            className="input"
+            id="phoneMobile"
+            type="tel"
+            autoComplete="tel"
+            maxLength={200}
+            aria-describedby="phoneMobile-hint"
+            value={phoneMobile}
+            onChange={(event) => setPhoneMobile(event.target.value)}
+          />
+          <span className="field-hint" id="phoneMobile-hint">
+            Damit dich deine Kontakte erreichen.
+          </span>
         </div>
         <button type="submit" className="btn btn-primary btn-block" disabled={!canSubmit || saving}>
           {invited || listInvite ? 'Weiter' : 'Fertig'}

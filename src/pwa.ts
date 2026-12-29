@@ -47,6 +47,13 @@ export function needsAppHint(): boolean {
   return isIos() && !isStandalone();
 }
 
+/** So kommt die App auf dem iPhone auf den Home-Bildschirm */
+export const HOME_SCREEN_STEPS = [
+  'Öffne diese Seite in Safari.',
+  'Tippe unten auf „Teilen“ (das Quadrat mit dem Pfeil nach oben).',
+  'Wähle „Zum Home-Bildschirm“ und bestätige mit „Hinzufügen“.',
+];
+
 export type InstallState = 'installed' | 'promptable' | 'ios' | 'manual';
 
 export function useInstall(): { state: InstallState; install: () => Promise<boolean> } {

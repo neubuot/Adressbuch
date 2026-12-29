@@ -119,8 +119,8 @@ export const ReplyCard: React.FC<ReplyCardProps> = ({ secret, ownerPublicKey, ow
         {guest && (
           <>
             <p className="small">
-              Mach daraus dein eigenes Adressbuch: {owner} steht schon drin, und ändert sich deine Nummer, haben alle
-              sofort die neue. Ohne Konto, deine Daten bleiben auf diesem Gerät.
+              Mach daraus dein eigenes Adressbuch: {owner} steht schon drin, und ändert sich deine Nummer, trägst du
+              sie nur einmal ein. Ohne Konto, deine Daten bleiben auf diesem Gerät.
             </p>
             <div className="actions">
               <button type="button" className="btn btn-primary" onClick={() => void startBook()} disabled={busy}>

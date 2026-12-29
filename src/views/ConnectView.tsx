@@ -19,11 +19,12 @@ import { Icon } from '../ui/Icon';
 import { SharePicker } from '../ui/SharePicker';
 import { QrScanner } from '../ui/QrScanner';
 import { InstalledAppHint } from '../ui/InstalledAppHint';
-import { INVITE_TEXT, useQrCode } from '../ui/share';
+import { useMissingNumber } from '../ui/MissingNumber';
+import { inviteText, useQrCode } from '../ui/share';
 import { href, navigate, replaceRoute } from '../router';
 import { buildInviteLink } from '../config';
 import { formatConnectionCode } from '../utils/crypto';
-import { DEFAULT_PRESET_ID, SHARE_PRESETS, describeShare } from '../model/fields';
+import { DEFAULT_PRESET_ID, SHARE_PRESETS, describeVisible } from '../model/fields';
 import { contactName, greetingName } from '../model/contact';
 import { channelsFor } from '../model/message';
 
@@ -102,6 +103,10 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
   const linkedRef = useRef<string | null>(null);
   const open = useRef(false);
 
+  const inviter = lookup?.status === 'open' || lookup?.status === 'mine' ? lookup.name : '';
+  const linked = linkedId ? appState.connections[linkedId] : undefined;
+  const number = useMissingNumber(linked ? linked.allowedFields : fields, linked ? contactName(linked) : inviter);
+
   const typed = parseInvite(input);
   const current: Invitation | null = fromLink ?? scanned ?? typed;
 
@@ -176,6 +181,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
 
   const openInvite = async () => {
     if (!manager) return;
+    await number.flush();
     const opened = await manager.startInvite(fields, forContactId);
     if (!open.current) {
       // Inzwischen weitergegangen: Der Code wird nirgends mehr angezeigt
@@ -187,8 +193,10 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
     begin();
   };
 
-  const accept = () => {
+  const accept = async () => {
     if (!manager || !current) return;
+    await number.flush();
+    if (!open.current) return;
     begin();
     manager.acceptInvite(current, fields, forContactId);
   };
@@ -204,7 +212,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
     }
     const other = parseAppLink(text);
     if (other) navigate(...other);
-    else setScanError('Das ist kein Code aus dem P2P Adressbuch. Halte die Kamera auf den Code der anderen Person.');
+    else setScanError('Das ist kein Code aus dem Adressbuch. Halte die Kamera auf den Code der anderen Person.');
   };
 
   const onType = (text: string) => {
@@ -230,7 +238,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
   const share = async () => {
     try {
       if (navigator.share) {
-        await navigator.share({ title: 'P2P Adressbuch', text: INVITE_TEXT, url: inviteLink });
+        await navigator.share({ title: 'Adressbuch', text: inviteText(appState.myCard), url: inviteLink });
         markSent();
         return;
       }
@@ -250,7 +258,6 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
     }
   };
 
-  const linked = linkedId ? appState.connections[linkedId] : undefined;
   const back = forContact
     ? { href: href('kontakt', forContactId!), label: contactName(forContact) }
     : { href: href(), label: 'Kontakte' };
@@ -279,14 +286,15 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
           )}
           {linked && (
             <p className="muted">
-              {name} sieht von dir: {describeShare(linked.allowedFields)}. Das kannst du jederzeit ändern.
+              {name} sieht von dir: {describeVisible(appState.myCard, linked.allowedFields)}. Das kannst du jederzeit ändern.
             </p>
           )}
+          {number.hint}
           <div className="actions">
-            <a className="btn btn-primary" href={href('kontakt', linkedId)}>
+            <a className="btn btn-primary" href={href('kontakt', linkedId)} onClick={() => void number.flush()}>
               Kontakt ansehen
             </a>
-            <a className="btn" href={href()}>
+            <a className="btn" href={href()} onClick={() => void number.flush()}>
               Fertig
             </a>
           </div>
@@ -352,7 +360,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
                 note === 'code'
                   ? 'Geht beide ins selbe WLAN, oder lass dir statt des Codes den Einladungslink schicken: Damit klappt es auch so.'
                   : note === 'off'
-                    ? 'Geht beide ins selbe WLAN, oder schalte unter „Mehr“ dein Postfach ein: Damit klappt es auch so.'
+                    ? 'Geht beide ins selbe WLAN, oder schalte unter „Mehr → Weitere Funktionen“ dein Postfach ein: Damit klappt es auch so.'
                     : 'Geht beide ins selbe WLAN. Die App versucht es von selbst weiter.'
               }`}
         </Hint>
@@ -382,7 +390,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
         {note === 'code'
           ? 'Stimmt der Code? Er gilt nur, solange die andere Person die Seite mit dem Code offen hat. Einfacher geht es mit dem Einladungslink, der gilt auch danach.'
           : note === 'off'
-            ? 'Dein Postfach ist ausgeschaltet. Deshalb müsst ihr beide gleichzeitig die App offen haben. Einschalten kannst du es unter „Mehr“.'
+            ? 'Dein Postfach ist ausgeschaltet. Deshalb müsst ihr beide gleichzeitig die App offen haben. Einschalten kannst du es unter „Mehr → Weitere Funktionen“.'
             : note === 'unreachable'
               ? 'Der Dienst nimmt deine Zusage gerade nicht an. Die App versucht es weiter, lass diese Seite so lange offen.'
               : 'Bitte die andere Person, ihre App zu öffnen. Lass diese Seite so lange offen.'}
@@ -394,7 +402,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
   if (step === 'link') {
     const greeting = forContact ? greetingName(forContact.remoteCard) : '';
     const channels = forContact
-      ? channelsFor(forContact.remoteCard, `${greeting ? `Hallo ${greeting}, v` : 'V'}erbinde dich mit mir im P2P Adressbuch: ${inviteLink}`, 'P2P Adressbuch')
+      ? channelsFor(forContact.remoteCard, `${greeting ? `Hallo ${greeting}, l` : 'L'}ass uns Kontaktdaten tauschen, die immer stimmen: ${inviteLink}`, 'Adressbuch')
       : [];
     return (
       <Page key="link" focusTitle title={mode === 'invite' ? 'Code zeigen' : 'Verbindung wird hergestellt'} back={back}>
@@ -465,7 +473,6 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
   }
 
   // ---------- Schritt 1: Code eingeben, Freigabe wählen ----------
-  const inviter = lookup?.status === 'open' || lookup?.status === 'mine' ? lookup.name : '';
   const early: Problem | null =
     lookup?.status === 'closed' || lookup?.status === 'expired' || lookup?.status === 'own' ? lookup.status : null;
   const letters = input.replace(/[\s-]/g, '');
@@ -480,7 +487,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
             : ''
         : /verbinden\/[A-Za-z0-9]{8}\//.test(input)
           ? 'Dieser Link ist unvollständig. Kopiere ihn noch einmal ganz.'
-          : 'Das ist weder ein Code noch ein Einladungslink aus dem P2P Adressbuch.';
+          : 'Das ist weder ein Code noch ein Einladungslink aus dem Adressbuch.';
 
   const picker = (
     <>
@@ -597,7 +604,7 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
               <details className="group">
                 <summary>
                   Was die andere Person sieht
-                  <span className="group-count">{describeShare(fields)}</span>
+                  <span className="group-count">{describeVisible(appState.myCard, fields)}</span>
                 </summary>
                 <div className="group-body">{picker}</div>
               </details>
@@ -611,13 +618,15 @@ export const ConnectView: React.FC<ConnectViewProps> = ({ code: linkCode, secret
             )}
           </div>
 
+          {number.hint && <div className="section">{number.hint}</div>}
+
           <div className="form-bar">
             {mode === 'invite' ? (
               <button type="button" className="btn btn-primary" onClick={() => void openInvite()} disabled={!manager}>
                 Weiter: Code zeigen
               </button>
             ) : (
-              <button type="button" className="btn btn-primary" onClick={accept} disabled={!manager || !current}>
+              <button type="button" className="btn btn-primary" onClick={() => void accept()} disabled={!manager || !current}>
                 Verbinden
               </button>
             )}

@@ -8,7 +8,7 @@
 
 import { test, expect, type Page } from '@playwright/test';
 import { readFile } from 'node:fs/promises';
-import { openApp, onboard, fillCard, connect } from './helpers';
+import { openApp, onboard, fillCard, connect, openMore } from './helpers';
 
 const WAIT = 25000;
 
@@ -26,7 +26,7 @@ function rowOf(page: Page, name: string) {
 }
 
 async function createOccasion(page: Page, name: string, people: string[]): Promise<void> {
-  await page.goto('/#/mehr');
+  await openMore(page);
   await page.getByRole('link', { name: /Postanschriften einsammeln/ }).click();
   await expect(page.getByRole('heading', { name: 'Postanschriften einsammeln' })).toBeVisible();
   // Gibt es schon Anlässe, steht das Formular hinter einer Schaltfläche
@@ -139,7 +139,7 @@ test('Anlass mit drei Kontakten: Status, Gastlink, CSV, Etiketten und ein späte
   await expect(otto.page.getByText('Ringweg')).toHaveCount(0);
 
   // Carlas Link wird widerrufen: Er nimmt nichts mehr an
-  await otto.page.goto('/#/mehr');
+  await openMore(otto.page);
   await otto.page.getByRole('link', { name: /Postanschriften einsammeln/ }).click();
   await otto.page.getByRole('link', { name: /Hochzeitseinladungen/ }).click();
   await rowOf(otto.page, 'Carla Ohne').getByRole('button', { name: 'Widerrufen' }).click();

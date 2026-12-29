@@ -15,12 +15,31 @@ import { Icon } from '../ui/Icon';
 import { href } from '../router';
 import { contactName, formatDate, longNoContact, upcomingBirthdays } from '../model/contact';
 import { describeChange, getActivitySeenAt, markActivitySeen } from '../model/activity';
-import { getFieldLabel } from '../model/fields';
+import { getCardField, getFieldLabel } from '../model/fields';
+import { saveToAddressBook } from '../model/actions';
+import type { ActivityEntry, Connection } from '../types';
 
 function birthdayText(inDays: number, date: Date, turns?: number): string {
   const day = date.toLocaleDateString('de-DE', { day: 'numeric', month: 'long' });
   const when = inDays === 0 ? 'Heute' : inDays === 1 ? 'Morgen' : `In ${inDays} Tagen, am ${day}`;
   return turns ? `${when} · wird ${turns}` : when;
+}
+
+/** Name, Nummern, E-Mail und Adresse stehen auch im Telefonbuch des Handys */
+const PHONEBOOK_GROUPS = new Set(['identity', 'communication', 'address']);
+
+/** Der jüngste Eintrag je Kontakt, der im Telefonbuch noch fehlen könnte: ein Knopf je Person genügt */
+function phonebookEntries(changes: ActivityEntry[], connections: Record<string, Connection>): Set<string> {
+  const people = new Set<string>();
+  const entries = new Set<string>();
+  for (const entry of changes) {
+    const current = (connections[entry.connectionId]?.remoteCard as Record<string, string | undefined> | undefined)?.[entry.field];
+    if (people.has(entry.connectionId) || !entry.newValue || current !== entry.newValue) continue;
+    if (!PHONEBOOK_GROUPS.has(getCardField(entry.field)?.group ?? '')) continue;
+    people.add(entry.connectionId);
+    entries.add(entry.id);
+  }
+  return entries;
 }
 
 export const NewsView: React.FC = () => {
@@ -38,6 +57,7 @@ export const NewsView: React.FC = () => {
   const birthdays = useMemo(() => upcomingBirthdays(connections, 30), [connections]);
   const quiet = useMemo(() => longNoContact(connections, 6).slice(0, 10), [connections]);
   const changes = useMemo(() => [...(appState.activity ?? [])].reverse(), [appState.activity]);
+  const forPhonebook = useMemo(() => phonebookEntries(changes, appState.connections), [changes, appState.connections]);
   const intros = useMemo(
     () =>
       Object.entries(appState.introsIn ?? {})
@@ -50,6 +70,13 @@ export const NewsView: React.FC = () => {
   const handshakes = waitingForMe(appState);
   const nothing =
     received === 0 && handshakes.length === 0 && birthdays.length === 0 && quiet.length === 0 && changes.length === 0 && intros.length === 0;
+
+  const saveToPhone = async (connection: Connection) => {
+    if (!connection.remoteCard) return;
+    if ((await saveToAddressBook(connection.remoteCard, contactName(connection))) === 'downloaded') {
+      notify('Als Kontaktdatei gespeichert. Öffne die Datei, um sie ins Telefonbuch zu übernehmen.');
+    }
+  };
 
   const dropIntro = async (fingerprint: string, name: string, accepted: boolean) => {
     await store.dropIntro(fingerprint);
@@ -149,13 +176,24 @@ export const NewsView: React.FC = () => {
                 </>
               );
               return (
-                <li key={entry.id}>
+                <li key={entry.id} className={connection && forPhonebook.has(entry.id) ? 'row-split' : undefined}>
                   {connection ? (
                     <a className="row" href={href('kontakt', connection.id)}>
                       {body}
                     </a>
                   ) : (
                     <div className="row">{body}</div>
+                  )}
+                  {connection && forPhonebook.has(entry.id) && (
+                    <button
+                      type="button"
+                      className="btn row-action"
+                      aria-label={`Ins Telefonbuch: ${name}`}
+                      onClick={() => void saveToPhone(connection)}
+                    >
+                      <Icon name="save" />
+                      Ins Telefonbuch
+                    </button>
                   )}
                 </li>
               );

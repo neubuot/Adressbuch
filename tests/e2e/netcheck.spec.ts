@@ -4,12 +4,12 @@
  */
 
 import { test, expect } from '@playwright/test';
-import { onboard } from './helpers';
+import { onboard, openMore } from './helpers';
 
 test('Verbindung prüfen zeigt ein Ergebnis für das aktuelle Netz, ohne Adressen zu nennen', async ({ page }) => {
   await page.goto('/');
   await onboard(page, 'Max', 'Mustermann');
-  await page.goto('/#/mehr');
+  await openMore(page);
   await page.getByRole('link', { name: /Verbindung prüfen/ }).click();
 
   await expect(page.getByTestId('netcheck-service')).toHaveText('erreichbar');

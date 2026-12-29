@@ -53,6 +53,9 @@ test('Freunde einladen: in jeder Ansicht, nur empfehlen oder gleich verbinden', 
   await otto.page.getByTestId('invite-friends').click();
   const dialog = otto.page.getByRole('dialog', { name: 'Freunde einladen' });
   await expect(dialog).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /Meine Karte schicken/ })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: /Nur die App empfehlen/ })).toBeHidden();
+  await dialog.getByText('Andere Wege').click();
   await expect(dialog.getByRole('button', { name: /Nur die App empfehlen/ })).toBeVisible();
   await expect(dialog.getByRole('button', { name: /Einladen und gleich verbinden/ })).toBeVisible();
   if (SHOTS) await otto.page.screenshot({ path: `${SHOTS}/einladen-dialog.png` });
@@ -64,6 +67,7 @@ test('Freunde einladen: in jeder Ansicht, nur empfehlen oder gleich verbinden', 
 
   // Nur empfehlen: ein Link zur App, ohne Code und ohne Angaben
   await otto.page.getByTestId('invite-friends').click();
+  await otto.page.getByRole('dialog').getByText('Andere Wege').click();
   await otto.page.getByRole('button', { name: /Nur die App empfehlen/ }).click();
   const recommend = otto.page.getByRole('dialog', { name: 'App empfehlen' });
   await expect(recommend).toBeVisible();
@@ -82,6 +86,7 @@ test('Freunde einladen: in jeder Ansicht, nur empfehlen oder gleich verbinden', 
 
   // Einladen und gleich verbinden: der übliche Ablauf, an dessen Ende eine Verbindung steht
   await otto.page.getByTestId('invite-friends').click();
+  await otto.page.getByRole('dialog').getByText('Andere Wege').click();
   await otto.page.getByRole('button', { name: /Einladen und gleich verbinden/ }).click();
   await expect(otto.page).toHaveURL(/#\/verbinden$/);
   await expect(otto.page.getByLabel('Nur Name und Telefon', { exact: true })).toBeVisible();

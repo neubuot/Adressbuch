@@ -127,6 +127,7 @@ test('Gleich nach einer Verbindung lässt sich die nächste Person einladen', as
   await verbinden(bert.page);
   await verbunden(anna.page).toBeVisible({ timeout: CONNECT_TIMEOUT });
   await anna.page.getByTestId('invite-friends').click();
+  await anna.page.getByRole('dialog').getByText('Andere Wege').click();
   await anna.page.getByRole('button', { name: /Einladen und gleich verbinden/ }).click();
   await expect(anna.page.getByRole('button', { name: 'Weiter: Code zeigen' })).toBeVisible();
 });

@@ -23,6 +23,19 @@ function counted(count: number, one: string, many: string): string {
   return count === 0 ? '' : count === 1 ? `1 ${one}` : `${count} ${many}`;
 }
 
+type Group = { title: string; items: Array<{ icon: IconName; title: string; text: string; route: string }> };
+
+const OTHERS_KEY = 'adressbuch.mehr.offen';
+
+/** Wer aus einer weiteren Funktion zurückkommt, soll sie wieder aufgeklappt finden */
+function wasOthersOpen(): boolean {
+  try {
+    return sessionStorage.getItem(OTHERS_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
 export const MoreView: React.FC<{ showInstall?: boolean }> = ({ showInstall }) => {
   const installRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
@@ -40,6 +53,15 @@ export const MoreView: React.FC<{ showInstall?: boolean }> = ({ showInstall }) =
     void getMailbox()?.sync();
     void getHandshakeSync()?.sync();
   };
+  const [othersOpen, setOthersOpen] = useState(wasOthersOpen);
+  const rememberOthers = (open: boolean) => {
+    setOthersOpen(open);
+    try {
+      sessionStorage.setItem(OTHERS_KEY, open ? '1' : '0');
+    } catch {
+      // Ohne Speicher ist der Bereich beim nächsten Mal wieder zu
+    }
+  };
   const lastBackup = getLastBackupAt();
   const tagCount = Object.keys(appState.tags ?? {}).length;
   const linkCount = Object.keys(appState.links ?? {}).length;
@@ -54,10 +76,17 @@ export const MoreView: React.FC<{ showInstall?: boolean }> = ({ showInstall }) =
   const sourceCount = Object.values(appState.sources ?? {}).filter((source) => source.id !== MANUAL_SOURCE_ID).length;
   const version = getVersionInfo();
 
-  const groups: Array<{ title: string; items: Array<{ icon: IconName; title: string; text: string; route: string }> }> = [
+  // Oben steht, was fast alle brauchen. Der Rest bleibt vollständig, nur eine Ebene tiefer.
+  const groups: Group[] = [
     {
-      title: 'Mit anderen',
+      title: 'Oft gebraucht',
       items: [
+        {
+          icon: 'import',
+          title: 'Vorhandene Kontakte übernehmen',
+          text: 'Aus dem Telefonbuch (vCard), einer Tabelle (CSV) oder einem Konto',
+          route: 'import',
+        },
         {
           icon: 'link',
           title: 'Meine Karte als Link',
@@ -71,6 +100,20 @@ export const MoreView: React.FC<{ showInstall?: boolean }> = ({ showInstall }) =
           route: 'listen',
         },
         {
+          icon: 'shield',
+          title: 'Daten sichern und wiederherstellen',
+          text: lastBackup ? `Letzte Sicherung am ${formatDate(lastBackup)}` : 'Noch keine Sicherung',
+          route: 'sicherung',
+        },
+        { icon: 'devices', title: 'Meine Geräte', text: 'Dasselbe Adressbuch auf Handy und Rechner', route: 'geraete' },
+      ],
+    },
+  ];
+  const others: Group[] = [
+    {
+      title: 'Mit anderen',
+      items: [
+        {
           icon: 'envelope',
           title: 'Postanschriften einsammeln',
           text: counted(occasionCount, 'Anlass', 'Anlässe') || 'Für Einladungen und Weihnachtspost, mit Etikettendruck',
@@ -82,17 +125,19 @@ export const MoreView: React.FC<{ showInstall?: boolean }> = ({ showInstall }) =
           text: counted(handshakeCount, 'Handschlag', 'Handschläge') || 'Festhalten, was ihr ausgemacht habt',
           route: 'handschlaege',
         },
+        {
+          icon: 'heart',
+          title: 'Wiederherstellung über Vertraute',
+          text: appState.trust
+            ? `${Object.keys(appState.trust.members).length} Vertraute, ${appState.trust.threshold} müssen helfen`
+            : 'Nicht eingerichtet',
+          route: 'vertraute',
+        },
       ],
     },
     {
       title: 'Kontakte verwalten',
       items: [
-        {
-          icon: 'import',
-          title: 'Vorhandene Kontakte übernehmen',
-          text: 'Aus dem Telefonbuch (vCard), einer Tabelle (CSV) oder einem Konto',
-          route: 'import',
-        },
         ...(sourceCount > 0
           ? [
               {
@@ -126,23 +171,8 @@ export const MoreView: React.FC<{ showInstall?: boolean }> = ({ showInstall }) =
       ],
     },
     {
-      title: 'Geräte und Sicherheit',
+      title: 'Technik',
       items: [
-        {
-          icon: 'shield',
-          title: 'Daten sichern und wiederherstellen',
-          text: lastBackup ? `Letzte Sicherung am ${formatDate(lastBackup)}` : 'Noch keine Sicherung',
-          route: 'sicherung',
-        },
-        {
-          icon: 'heart',
-          title: 'Wiederherstellung über Vertraute',
-          text: appState.trust
-            ? `${Object.keys(appState.trust.members).length} Vertraute, ${appState.trust.threshold} müssen helfen`
-            : 'Nicht eingerichtet',
-          route: 'vertraute',
-        },
-        { icon: 'devices', title: 'Meine Geräte', text: 'Dasselbe Adressbuch auf Handy und Rechner', route: 'geraete' },
         {
           icon: 'signal',
           title: 'Verbindung prüfen',
@@ -158,28 +188,69 @@ export const MoreView: React.FC<{ showInstall?: boolean }> = ({ showInstall }) =
     setThemeState(next);
   };
 
+  const renderGroup = (group: Group) => (
+    <Section title={group.title} key={group.title}>
+      <ul className="list">
+        {group.items.map((item) => (
+          <li key={item.title}>
+            <a className="row" href={href('mehr', item.route)}>
+              <span className="tile" aria-hidden="true">
+                <Icon name={item.icon} />
+              </span>
+              <span className="row-main">
+                <span className="row-title">{item.title}</span>
+                <span className="row-sub">{item.text}</span>
+              </span>
+              <span className="row-arrow" aria-hidden="true" />
+            </a>
+          </li>
+        ))}
+      </ul>
+    </Section>
+  );
+
   return (
     <Page title="Mehr">
-      {groups.map((group) => (
-        <Section title={group.title} key={group.title}>
-          <ul className="list">
-            {group.items.map((item) => (
-              <li key={item.title}>
-                <a className="row" href={href('mehr', item.route)}>
-                  <span className="tile" aria-hidden="true">
-                    <Icon name={item.icon} />
+      {groups.map(renderGroup)}
+
+      <details
+        className="group section more-other"
+        open={othersOpen}
+        onToggle={(event) => rememberOthers(event.currentTarget.open)}
+      >
+        <summary>Weitere Funktionen</summary>
+        <div className="group-body">
+          {others.map(renderGroup)}
+          <Section title="Postfach">
+            <div className="stack small">
+              <label className="option">
+                <input
+                  type="checkbox"
+                  checked={mailbox}
+                  onChange={(event) => toggleMailbox(event.target.checked)}
+                />
+                <span className="option-text">
+                  <span className="option-title">Postfach nutzen</span>
+                  <span className="option-desc">
+                    Änderungen kommen auch an, wenn dein Kontakt gerade nicht online ist.
                   </span>
-                  <span className="row-main">
-                    <span className="row-title">{item.title}</span>
-                    <span className="row-sub">{item.text}</span>
-                  </span>
-                  <span className="row-arrow" aria-hidden="true" />
-                </a>
-              </li>
-            ))}
-          </ul>
-        </Section>
-      ))}
+                </span>
+              </label>
+              <p className="muted">
+                Dafür legt die App für jeden verbundenen Kontakt den Stand, den er sehen darf,
+                verschlüsselt beim Vermittlungsdienst ab. Lesen können ihn nur dein Kontakt und du. Der
+                Dienst sieht, wann und von welcher Netzadresse ein Fach geschrieben oder abgeholt wird,
+                aber weder Inhalt noch Namen.
+              </p>
+              <p className="muted">
+                Ohne Postfach kommen Änderungen nur an, wenn ihr beide die App gleichzeitig geöffnet
+                habt. Bereits abgelegte Stände bleiben beim Ausschalten liegen, bis sie nach einem
+                halben Jahr verfallen.
+              </p>
+            </div>
+          </Section>
+        </div>
+      </details>
 
       <div id="app-install" ref={installRef}>
         <InstallCard />
@@ -199,35 +270,6 @@ export const MoreView: React.FC<{ showInstall?: boolean }> = ({ showInstall }) =
               {label}
             </label>
           ))}
-        </div>
-      </Section>
-
-      <Section title="Postfach">
-        <div className="stack small">
-          <label className="option">
-            <input
-              type="checkbox"
-              checked={mailbox}
-              onChange={(event) => toggleMailbox(event.target.checked)}
-            />
-            <span className="option-text">
-              <span className="option-title">Postfach nutzen</span>
-              <span className="option-desc">
-                Änderungen kommen auch an, wenn dein Kontakt gerade nicht online ist.
-              </span>
-            </span>
-          </label>
-          <p className="muted">
-            Dafür legt die App für jeden verbundenen Kontakt den Stand, den er sehen darf,
-            verschlüsselt beim Vermittlungsdienst ab. Lesen können ihn nur dein Kontakt und du. Der
-            Dienst sieht, wann und von welcher Netzadresse ein Fach geschrieben oder abgeholt wird,
-            aber weder Inhalt noch Namen.
-          </p>
-          <p className="muted">
-            Ohne Postfach kommen Änderungen nur an, wenn ihr beide die App gleichzeitig geöffnet
-            habt. Bereits abgelegte Stände bleiben beim Ausschalten liegen, bis sie nach einem
-            halben Jahr verfallen.
-          </p>
         </div>
       </Section>
 

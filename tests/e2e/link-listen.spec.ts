@@ -66,7 +66,7 @@ test('Karte als Link: ohne App lesbar, immer aktuell, übernehmen, zurückziehen
   await onboard(anna.page, 'Anna', 'Muster');
   await anna.page.goto(link);
   await expect(anna.page.getByTestId('link-card')).toContainText('+49 160 2222222', { timeout: WAIT });
-  await anna.page.getByRole('button', { name: 'In mein P2P Adressbuch übernehmen' }).click();
+  await anna.page.getByRole('button', { name: 'In mein Adressbuch übernehmen' }).click();
   await expect(anna.page.getByText('steht jetzt in deinen Kontakten')).toBeVisible();
   await anna.page.goto('/#/');
   await anna.page.getByRole('link', { name: /Otto Vermittler/ }).click();
