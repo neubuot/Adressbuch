@@ -1,8 +1,8 @@
-/** Die ersten Schritte: verschwinden, sobald sie erledigt sind oder man sie ausblendet */
+/** Die ersten Schritte: zu sehen ist nur der nächste, die übrigen auf Wunsch */
 
 import { useState } from 'react';
 import { useAppContext } from '../context/AppContext';
-import { isStandalone } from '../pwa';
+import { isStandalone, needsAppHint } from '../pwa';
 import { href } from '../router';
 import { LINK_SOURCE_ID, MANUAL_SOURCE_ID, REPLY_SOURCE_ID } from '../types';
 import { Icon, type IconName } from './Icon';
@@ -17,13 +17,15 @@ function isHidden(): boolean {
   }
 }
 
+type Step = { icon: IconName; title: string; text: string; link: string; done: boolean };
+
 export const StartSteps: React.FC = () => {
   const { appState } = useAppContext();
   const [hidden, setHidden] = useState(isHidden);
   const connections = Object.values(appState.connections);
   const card = appState.myCard;
 
-  const steps: Array<{ icon: IconName; title: string; text: string; link: string; done: boolean }> = [
+  const steps: Step[] = [
     {
       icon: 'edit',
       title: 'Deine Karte ausfüllen',
@@ -51,47 +53,57 @@ export const StartSteps: React.FC = () => {
       link: href('mehr', 'import'),
       done: Object.keys(appState.sources ?? {}).some((id) => id !== MANUAL_SOURCE_ID && id !== LINK_SOURCE_ID && id !== REPLY_SOURCE_ID),
     },
-    {
-      icon: 'install',
-      title: 'Auf den Startbildschirm legen',
-      text: 'Dann ist dein Adressbuch einen Tipp entfernt, auch ohne Internet.',
-      link: href('mehr', 'app'),
-      done: isStandalone(),
-    },
+    // Auf dem iPhone ist das ein Umzug, dafür gibt es einen eigenen Hinweis
+    ...(needsAppHint()
+      ? []
+      : [
+          {
+            icon: 'install' as const,
+            title: 'Auf den Startbildschirm legen',
+            text: 'Dann ist dein Adressbuch einen Tipp entfernt, auch ohne Internet.',
+            link: href('mehr', 'app'),
+            done: isStandalone(),
+          },
+        ]),
   ];
 
   const open = steps.filter((step) => !step.done).length;
   if (open === 0 || (connections.length > 0 && (hidden || connections.length > 25))) return null;
 
+  const next = steps.find((step) => !step.done);
+  const renderStep = (step: Step) => (
+    <li key={step.title}>
+      <a className={`row step-row${step.done ? ' step-done' : ''}`} href={step.link}>
+        <span className="tile" aria-hidden="true">
+          <Icon name={step.done ? 'check' : step.icon} />
+        </span>
+        <span className="row-main">
+          <span className="row-title">
+            {step.title}
+            {step.done && <span className="visually-hidden"> (erledigt)</span>}
+          </span>
+          {!step.done && <span className="row-sub">{step.text}</span>}
+        </span>
+        {!step.done && <span className="row-arrow" aria-hidden="true" />}
+      </a>
+    </li>
+  );
+
   return (
     <section className="steps" aria-labelledby="steps-title">
       <div className="steps-head">
         <h3 className="steps-title" id="steps-title">
-          So legst du los
+          Dein nächster Schritt
         </h3>
         <span className="small muted">
           {steps.length - open} von {steps.length} erledigt
         </span>
       </div>
-      <ul className="steps-list">
-        {steps.map((step) => (
-          <li key={step.title}>
-            <a className={`row step-row${step.done ? ' step-done' : ''}`} href={step.link}>
-              <span className="tile" aria-hidden="true">
-                <Icon name={step.done ? 'check' : step.icon} />
-              </span>
-              <span className="row-main">
-                <span className="row-title">
-                  {step.title}
-                  {step.done && <span className="visually-hidden"> (erledigt)</span>}
-                </span>
-                {!step.done && <span className="row-sub">{step.text}</span>}
-              </span>
-              {!step.done && <span className="row-arrow" aria-hidden="true" />}
-            </a>
-          </li>
-        ))}
-      </ul>
+      <ul className="steps-list">{next && renderStep(next)}</ul>
+      <details className="group">
+        <summary>Übrige Schritte</summary>
+        <ul className="steps-list">{steps.filter((step) => step !== next).map(renderStep)}</ul>
+      </details>
       {connections.length > 0 && (
         <button
           type="button"

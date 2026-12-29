@@ -53,7 +53,7 @@ test('Zweites Gerät koppeln: dasselbe Adressbuch, Änderungen in beide Richtung
   await expect(phone.page.getByRole('heading', { name: 'Gekoppelt' })).toBeVisible({ timeout: 20000 });
 
   // Das neue Gerät startet neu und zeigt Ottos Adressbuch samt Notiz
-  await expect(desk.page.locator('h1.app-title')).toHaveText('P2P Adressbuch von Otto Vermittler', { timeout: 20000 });
+  await expect(desk.page.locator('h1.app-title')).toHaveText('Adressbuch von Otto Vermittler', { timeout: 20000 });
   await desk.page.getByRole('link', { name: /Anna Muster/ }).click();
   await expect(sectionByTitle(desk.page, 'Angaben')).toContainText('+49 151 1111111');
   await expect(desk.page.getByLabel('Notizen')).toHaveValue('Segeln am Bodensee');

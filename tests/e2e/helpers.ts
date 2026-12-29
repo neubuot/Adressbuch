@@ -19,12 +19,22 @@ export async function openApp(browser: Browser, path = '/'): Promise<Person> {
   return { context, page };
 }
 
+/** Öffnet „Mehr“ mit aufgeklappten weiteren Funktionen */
+export async function openMore(page: Page): Promise<void> {
+  await page.goto('/#/mehr');
+  const others = page.locator('details.more-other');
+  await expect(others).toBeVisible();
+  if (!(await others.evaluate((element) => (element as HTMLDetailsElement).open))) {
+    await others.getByText('Weitere Funktionen').click();
+  }
+}
+
 /** Erledigt den Einstieg: Name eintragen, fertig */
 export async function onboard(page: Page, firstName: string, lastName: string): Promise<void> {
   await page.getByLabel('Vorname').fill(firstName);
   await page.getByLabel('Nachname').fill(lastName);
   await page.getByRole('button', { name: /^(Fertig|Weiter)$/ }).click();
-  await expect(page.locator('h1')).toHaveText(`P2P Adressbuch von ${firstName} ${lastName}`);
+  await expect(page.locator('h1')).toHaveText(`Adressbuch von ${firstName} ${lastName}`);
 }
 
 /** Füllt Felder der eigenen Karte und speichert */

@@ -4,18 +4,14 @@ import { useEffect, useRef, useState } from 'react';
 import { href } from '../router';
 import { Icon, type IconName } from './Icon';
 
-const WAYS: Array<{ icon: IconName; title: string; text: string; link: string }> = [
+type Way = { icon: IconName; title: string; text: string; link: string };
+
+const WAYS: Way[] = [
   {
-    icon: 'link',
-    title: 'Einladen und verbinden',
-    text: 'Code zeigen oder Link schicken. Danach bleibt der Kontakt aktuell, und ihr könnt chatten.',
-    link: href('verbinden'),
-  },
-  {
-    icon: 'search',
-    title: 'Ich habe einen Code oder Link',
-    text: 'Einscannen, eintippen oder einfügen.',
-    link: href('verbinden', 'code'),
+    icon: 'qr',
+    title: 'Meine Karte schicken',
+    text: 'Als Link oder Code. Die Person braucht keine App und kann ihre Karte zurückschicken.',
+    link: href('zeigen'),
   },
   {
     icon: 'edit',
@@ -31,6 +27,21 @@ const WAYS: Array<{ icon: IconName; title: string; text: string; link: string }>
   },
 ];
 
+const OTHER_WAYS: Way[] = [
+  {
+    icon: 'link',
+    title: 'Einladen und verbinden',
+    text: 'Code zeigen oder Link schicken. Danach bleibt der Kontakt aktuell, und ihr könnt chatten.',
+    link: href('verbinden'),
+  },
+  {
+    icon: 'search',
+    title: 'Ich habe einen Code oder Link',
+    text: 'Einscannen, eintippen oder einfügen.',
+    link: href('verbinden', 'code'),
+  },
+];
+
 export const AddContact: React.FC = () => {
   const ref = useRef<HTMLDialogElement>(null);
   const [open, setOpen] = useState(false);
@@ -38,6 +49,20 @@ export const AddContact: React.FC = () => {
   useEffect(() => {
     if (open && ref.current && !ref.current.open) ref.current.showModal();
   }, [open]);
+
+  const renderWay = (way: Way, main = false) => (
+    <a
+      className={`invite-choice${main ? ' invite-choice-main' : ''}`}
+      href={way.link}
+      key={way.link}
+      onClick={() => setOpen(false)}
+    >
+      <span className="option-title">
+        <Icon name={way.icon} size={20} /> {way.title}
+      </span>
+      <span className="option-desc">{way.text}</span>
+    </a>
+  );
 
   return (
     <>
@@ -64,20 +89,12 @@ export const AddContact: React.FC = () => {
             Kontakt hinzufügen
           </h2>
           <div className="invite-choices">
-            {WAYS.map((way, index) => (
-              <a
-                className={`invite-choice${index === 0 ? ' invite-choice-main' : ''}`}
-                href={way.link}
-                key={way.link}
-                onClick={() => setOpen(false)}
-              >
-                <span className="option-title">
-                  <Icon name={way.icon} size={20} /> {way.title}
-                </span>
-                <span className="option-desc">{way.text}</span>
-              </a>
-            ))}
+            {WAYS.map((way, index) => renderWay(way, index === 0))}
           </div>
+          <details className="group">
+            <summary>Andere Wege</summary>
+            <div className="group-body invite-choices">{OTHER_WAYS.map((way) => renderWay(way))}</div>
+          </details>
           <div className="actions">
             <button type="button" className="btn btn-quiet" onClick={() => setOpen(false)}>
               Abbrechen

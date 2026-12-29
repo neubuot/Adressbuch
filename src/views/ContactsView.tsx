@@ -16,6 +16,7 @@ import { openLabels, startOccasionWith } from '../labels/job';
 import { deleteCustody } from '../trust/custody';
 import { ConfirmDialog } from '../ui/Dialog';
 import { Icon } from '../ui/Icon';
+import { IosMoveHint } from '../ui/IosHints';
 import { StartSteps } from '../ui/StartSteps';
 import { AddContact } from '../ui/AddContact';
 import { OpenInvites } from '../ui/OpenInvites';
@@ -199,6 +200,7 @@ export const ContactsView: React.FC = () => {
         )
       }
     >
+      <IosMoveHint />
       <OpenInvites />
       {connections.length === 0 ? (
         <div className="stack">

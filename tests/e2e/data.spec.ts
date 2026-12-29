@@ -7,7 +7,7 @@ import * as Automerge from '@automerge/automerge';
 import { readFile } from 'node:fs/promises';
 import { createHash } from 'node:crypto';
 import { deflateRawSync } from 'node:zlib';
-import { openApp, onboard, fillCard, connect, sectionByTitle, CONNECT_TIMEOUT } from './helpers';
+import { openApp, onboard, fillCard, connect, sectionByTitle, CONNECT_TIMEOUT, openMore } from './helpers';
 
 /** Stand, wie ihn die App vor der Erweiterung der Felder gespeichert hat */
 function oldSchemaSnapshot(): number[] {
@@ -77,7 +77,7 @@ test('Daten im alten Schema werden beim Start migriert, nichts geht verloren', a
   await writeStoredDocument(page, oldSchemaSnapshot());
   await page.reload();
 
-  await expect(page.locator('h1')).toHaveText('P2P Adressbuch von Max Altbestand');
+  await expect(page.locator('h1')).toHaveText('Adressbuch von Max Altbestand');
 
   // Eigene Karte: alte Felder sind in die neuen übergegangen
   await page.goto('/#/karte');
@@ -340,7 +340,7 @@ test('Verschlüsselte Sicherung lässt sich auf einem anderen Gerät wiederherst
 
   await second.page.getByLabel('Passwort der Sicherung').fill('sicheres passwort');
   await second.page.getByRole('button', { name: 'Wiederherstellen' }).click();
-  await expect(second.page.locator('h1')).toHaveText('P2P Adressbuch von Max Mustermann', { timeout: 20000 });
+  await expect(second.page.locator('h1')).toHaveText('Adressbuch von Max Mustermann', { timeout: 20000 });
   await expect(second.page.getByRole('link', { name: /Emil Herbst/ })).toBeVisible();
   await second.page.goto('/#/karte');
   await expect(second.page.locator('#phoneMobile')).toHaveValue('0170 42');
@@ -448,7 +448,7 @@ test('Doppelte Einträge zusammenführen und wieder trennen; Import zurücknehme
   await expect(page.getByText('2 Kontakte', { exact: true })).toBeVisible();
 
   // Prüfliste
-  await page.goto('/#/mehr');
+  await openMore(page);
   await expect(page.getByRole('link', { name: /Doppelte Einträge/ })).toContainText('1 Paar zu prüfen');
   await page.getByRole('link', { name: /Doppelte Einträge/ }).click();
   await page.getByRole('button', { name: 'Zusammenführen' }).click();
@@ -470,7 +470,7 @@ test('Doppelte Einträge zusammenführen und wieder trennen; Import zurücknehme
   await expect(page.getByText('Es wurden keine doppelten Einträge gefunden.')).toBeVisible();
 
   // Import als Ganzes zurücknehmen
-  await page.goto('/#/mehr');
+  await openMore(page);
   await page.getByRole('link', { name: /Übernommene Kontakte/ }).click();
   await page.getByRole('listitem').filter({ hasText: 'b.vcf' }).getByRole('button', { name: 'Zurücknehmen' }).click();
   await expect(page.getByRole('dialog')).toContainText('1 Eintrag');

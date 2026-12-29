@@ -52,7 +52,7 @@ export const ImprintView: React.FC<{ back: { href: string; label: string } }> = 
 
     <Section title="Zu dieser App">
       <p className="small">
-        Das P2P Adressbuch ist kostenlos und befindet sich im Testbetrieb. Funktionen können sich ändern. Der{' '}
+        Das Adressbuch ist kostenlos und befindet sich im Testbetrieb. Funktionen können sich ändern. Der{' '}
         <a href={OPERATOR.source} target="_blank" rel="noopener noreferrer">
           Quelltext
         </a>{' '}

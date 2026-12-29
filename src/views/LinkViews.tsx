@@ -16,6 +16,7 @@ import { ReplyCard } from './ReplyCard';
 import { ConfirmDialog } from '../ui/Dialog';
 import { SharePicker } from '../ui/SharePicker';
 import { ShareLink } from '../ui/ShareLink';
+import { cardText } from '../ui/share';
 import { CardFacts } from '../ui/CardFacts';
 import { href } from '../router';
 import { buildCardLink, getBoxUrl } from '../config';
@@ -70,7 +71,7 @@ const LinkItem: React.FC<{ link: CardLink; tag: string }> = ({ link, tag }) => {
         </p>
         <ShareLink
           link={url}
-          text="Meine Kontaktdaten, immer aktuell:"
+          text={cardText(shown)}
           qrLabel="QR-Code mit dem Link zu meiner Karte"
           testId="card-link-url"
         />
@@ -348,7 +349,7 @@ export const LinkCardView: React.FC<{ token: string | undefined }> = ({ token })
             )}
             {hasBook && !followed && !own && (
               <button type="button" className="btn" onClick={() => void adopt()}>
-                In mein P2P Adressbuch übernehmen
+                In mein Adressbuch übernehmen
               </button>
             )}
             {hasBook && followed && contactId && (
@@ -376,15 +377,15 @@ export const LinkCardView: React.FC<{ token: string | undefined }> = ({ token })
             <div className="section">
               <p className="strong">Auch so eine Karte?</p>
               <p className="small muted">
-                Mit dem P2P Adressbuch gibst du deine Kontaktdaten genauso weiter. Ändert sich deine Nummer, haben
-                alle sofort die neue. Ohne Konto, die Daten liegen auf deinem Gerät.{' '}
+                Mit dem Adressbuch gibst du deine Kontaktdaten genauso weiter. Ändert sich deine Nummer, trägst du
+                sie einmal ein, und unter deinem Link steht die neue. Ohne Konto, die Daten liegen auf deinem Gerät.{' '}
                 <a href={href()}>Eigene Karte anlegen</a>
               </p>
             </div>
           )}
           <p className="small muted section">
             Stand vom {formatDateTime(new Date(state.at).toISOString())}. Diese Seite zeigt immer die aktuellen Angaben.
-            {followed ? ' In deinem P2P Adressbuch bleibt der Eintrag von selbst aktuell.' : ''}
+            {followed ? ' In deinem Adressbuch bleibt der Eintrag von selbst aktuell.' : ''}
           </p>
         </>
       )}

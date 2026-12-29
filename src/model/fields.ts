@@ -3,7 +3,7 @@
  * Spaltenname für Exporte (entspricht dem fachlichen Feldschema).
  */
 
-import type { AddressCardField, ContactPrivateField, SharedField } from '../types';
+import type { AddressCardField, ContactPrivateField, RemoteCard, SharedField } from '../types';
 import { PHOTO_FIELD } from './photo';
 
 export type FieldGroupId = 'identity' | 'organization' | 'communication' | 'address' | 'other';
@@ -148,6 +148,41 @@ export function matchPreset(fields: string[]): SharePreset | undefined {
   return SHARE_PRESETS.find(
     (preset) => preset.fields.length === set.size && preset.fields.every((field) => set.has(field))
   );
+}
+
+const NAME_FIELDS = ['firstName', 'lastName'];
+const ADDRESS_FIELDS = new Set<string>(CARD_FIELDS.filter((field) => field.group === 'address').map((field) => field.key));
+/** Angaben, über die man jemanden erreicht */
+const REACH_FIELDS = CARD_FIELDS.filter((field) => field.group === 'communication' || field.group === 'address').map((field) => field.key);
+
+/**
+ * true, wenn die Auswahl Nummer, E-Mail oder Adresse vorsieht, auf der Karte
+ * aber nichts davon steht. Wer bewusst nur den Namen freigibt, ist nicht gemeint.
+ */
+export function isUnreachable(card: RemoteCard, fields: string[]): boolean {
+  const wanted = REACH_FIELDS.filter((key) => fields.includes(key));
+  return wanted.length > 0 && !wanted.some((key) => card[key]?.trim());
+}
+
+/** Was bei dieser Freigabe wirklich ankommt, z. B. „Name und Handynummer“ */
+export function describeVisible(card: RemoteCard, fields: string[]): string {
+  const filled = (key: AddressCardField) => fields.includes(key) && !!card[key]?.trim();
+  const labels: string[] = [];
+  for (const { key, label } of CARD_FIELDS) {
+    if (!filled(key)) continue;
+    const text = NAME_FIELDS.includes(key)
+      ? 'Name'
+      : ADDRESS_FIELDS.has(key)
+        ? 'Adresse'
+        : key === 'phoneMobile'
+          ? 'Handynummer'
+          : label;
+    if (!labels.includes(text)) labels.push(text);
+  }
+  if (fields.includes(PHOTO_FIELD) && card.photo) labels.push('Bild');
+  if (labels.length === 0) return 'noch nichts';
+  if (labels.length > 5) return `${labels.slice(0, 4).join(', ')} und ${labels.length - 4} weitere Angaben`;
+  return labels.length === 1 ? labels[0] : `${labels.slice(0, -1).join(', ')} und ${labels[labels.length - 1]}`;
 }
 
 /**

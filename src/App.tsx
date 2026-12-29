@@ -68,7 +68,7 @@ function buildAppTitle(firstName: string | undefined, lastName: string | undefin
     .map((part) => (part || '').trim())
     .filter(Boolean)
     .join(' ');
-  return name ? `P2P Adressbuch von ${name}` : 'P2P Adressbuch';
+  return name ? `Adressbuch von ${name}` : 'Adressbuch';
 }
 
 type NavId = 'kontakte' | 'chat' | 'aktuelles' | 'karte' | 'mehr';
@@ -208,7 +208,7 @@ function AppContent() {
   if (!isLoaded) {
     return (
       <div className="welcome" aria-busy="true">
-        <h1 className="app-title">P2P Adressbuch</h1>
+        <h1 className="app-title">Adressbuch</h1>
         <p className="muted">Wird geladen …</p>
       </div>
     );
@@ -217,7 +217,7 @@ function AppContent() {
   if (block) {
     return (
       <div className="welcome">
-        <h1 className="app-title">P2P Adressbuch</h1>
+        <h1 className="app-title">Adressbuch</h1>
         <div className="note note-danger section" role="alert">
           <p className="note-title">
             {block === 'newer'
@@ -311,7 +311,7 @@ function AppContent() {
   if (isEmpty && !onboarded && !restoring) {
     return (
       <OnboardingView
-        invited={route[0] === 'verbinden' && !!parseInvite(route.join('/'))}
+        invitation={route[0] === 'verbinden' ? parseInvite(route.join('/')) : null}
         listInvite={route[0] === 'g' && !!route[1]}
         onDone={() => setOnboarded(true)}
       />

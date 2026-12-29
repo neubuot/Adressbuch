@@ -61,7 +61,7 @@ test('Karten tauschen: Aus dem Gast wird ein eigenes Adressbuch, Otto steht scho
   await gast.page.getByRole('button', { name: 'Karte senden' }).click();
   await gast.page.getByRole('button', { name: 'Mein Adressbuch anlegen' }).click();
 
-  await expect(gast.page.locator('h1')).toHaveText('P2P Adressbuch von Rosa');
+  await expect(gast.page.locator('h1')).toHaveText('Adressbuch von Rosa');
   await expect(gast.page.getByRole('link', { name: /Otto Vermittler/ })).toBeVisible();
 
   // Es bleibt eine Karte, nicht zwei; übernommen hält sie sich von selbst aktuell
@@ -157,5 +157,5 @@ test('Einstieg: Die ersten Schritte haken sich ab und lassen sich ausblenden', a
   await page.getByRole('button', { name: 'Nicht mehr zeigen' }).click();
   await page.reload();
   await expect(page.getByRole('link', { name: /Clara/ })).toBeVisible();
-  await expect(page.getByText('So legst du los')).toHaveCount(0);
+  await expect(page.getByText('Dein nächster Schritt')).toHaveCount(0);
 });

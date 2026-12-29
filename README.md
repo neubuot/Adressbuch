@@ -1,4 +1,4 @@
-# P2P Adressbuch
+# Adressbuch
 
 [![Doichain Seal](https://doi-api.sendlabs.de/seal/github/neubuot/Adressbuch/seal.svg)](https://doi-api.sendlabs.de/seal/github/neubuot/Adressbuch)
 
@@ -30,9 +30,9 @@ Browser auf Handy, Tablet oder Computer.
 ### 1. Öffnen
 
 1. Öffne die Adresse im Browser.
-2. Trag deinen Vor- und Nachnamen ein und tippe auf **Fertig**.
+2. Trag deinen Namen ein, am besten auch gleich deine Handynummer, und tippe auf **Fertig**.
 
-Mehr ist nicht nötig. Es gibt kein Konto und kein Passwort. Alles Weitere (Telefon, Adresse,
+Mehr ist nicht nötig. Es gibt kein Konto und kein Passwort. Alles Weitere (E-Mail, Adresse,
 Geburtstag …) kannst du später unter **Meine Karte** ergänzen.
 
 ### 2. Als App installieren (empfohlen)
@@ -43,7 +43,10 @@ auch ohne Internet.
 - **Android (Chrome):** Unter **Mehr** auf **Installieren** tippen. Alternativ im Browsermenü
   (⋮) „App installieren" wählen.
 - **iPhone / iPad (Safari):** Unten auf **Teilen** tippen (Quadrat mit Pfeil nach oben), dann
-  **Zum Home-Bildschirm** und **Hinzufügen**.
+  **Zum Home-Bildschirm** und **Hinzufügen**. Mach das, bevor du dein Adressbuch anlegst: Safari
+  kann Daten löschen, wenn du die Seite eine Woche lang nicht nutzt, und die App auf dem
+  Home-Bildschirm beginnt mit einem eigenen, leeren Adressbuch
+  ([Umzug](docs/Bedienungsanleitung.md#iphone-adressbuch-auf-den-home-bildschirm-umziehen)).
 - **Computer (Chrome, Edge):** Unter **Mehr** auf **Installieren** klicken oder das
   Installations-Symbol rechts in der Adresszeile verwenden.
 
@@ -53,7 +56,7 @@ Ihr braucht beide die App und Internet. Am einfachsten sitzt ihr nebeneinander.
 
 **Du lädst ein:**
 
-1. **Kontakte → + → Einladen und verbinden.**
+1. **Kontakte → + → Andere Wege → Einladen und verbinden.**
 2. Wähle, was die andere Person von dir sehen darf – z. B. **Nur Name und Telefon**,
    **Privat** oder **Beruflich** – und tippe auf **Weiter: Code zeigen**.
 3. Die andere Person scannt den angezeigten Code mit ihrer Handykamera. Ist sie nicht in
@@ -71,7 +74,7 @@ Vorlesen gilt nicht länger, als die Seite mit dem Code offen ist.
 > geöffnet habt. Ist die andere Person gerade nicht da, steht beim Kontakt „Gerade
 > offline". Die Änderung wartet dann verschlüsselt im **Postfach** und kommt an, sobald
 > die andere Person die App öffnet (ab Version 0.6.0 auf beiden Seiten). Das Postfach lässt
-> sich unter **Mehr** ausschalten.
+> sich unter **Mehr → Weitere Funktionen** ausschalten.
 
 ### 4. Freigabe ändern oder widerrufen
 
@@ -112,15 +115,16 @@ verloren oder löschst du die Browserdaten, ist es weg. Deshalb:
 Die Datei ist mit deinem Passwort verschlüsselt. **Ohne das Passwort lässt sie sich nicht
 öffnen, und niemand kann es zurücksetzen.**
 
-**Wiederherstellen** (z. B. auf einem neuen Gerät): App öffnen, beim Einstieg auf „Ich habe
-schon ein Adressbuch …" tippen, Datei auswählen, Passwort eingeben. Deine Kontakte verbinden
+**Wiederherstellen** (z. B. auf einem neuen Gerät): App öffnen, beim Einstieg
+**Ich habe schon ein Adressbuch** und dann **Ich möchte eine Sicherung wiederherstellen**
+wählen, Datei auswählen, Passwort eingeben. Deine Kontakte verbinden
 sich danach von selbst wieder. Willst du dasselbe Adressbuch auf zwei Geräten zugleich
 nutzen, kopple das zweite Gerät (siehe „Mehrere eigene Geräte").
 
 ### Wiederherstellung über Vertraute
 
 Zusätzlich zur Sicherungsdatei kannst du Menschen, denen du vertraust, zu deiner Absicherung
-machen: **Mehr → Wiederherstellung über Vertraute**. Du wählst zwei bis sieben verbundene
+machen: **Mehr → Weitere Funktionen → Wiederherstellung über Vertraute**. Du wählst zwei bis sieben verbundene
 Kontakte und legst fest, wie viele davon helfen müssen (zum Beispiel 2 von 3).
 
 - Dein Adressbuch wird verschlüsselt in einen Tresor gelegt. Der Schlüssel wird in Teile
@@ -172,7 +176,7 @@ höchstens 200 Mitglieder.
 
 ### Postanschriften einsammeln
 
-Für Einladungen, Weihnachtspost oder den Vereinsbrief: **Mehr → Postanschriften einsammeln**
+Für Einladungen, Weihnachtspost oder den Vereinsbrief: **Mehr → Weitere Funktionen → Postanschriften einsammeln**
 (oder in der Kontaktliste **Auswählen** und dann **Postanschriften einsammeln**).
 
 1. Anlass benennen, zum Beispiel „Hochzeitseinladungen", und Kontakte auswählen.
@@ -270,15 +274,15 @@ dort ergänzt. Unsichere Treffer (gleicher Name und Ort) führst du nur mit eine
 zusammen. Weichen Angaben voneinander ab, legst du fest, ob die Datei oder der bisherige
 Stand gilt. Was du selbst von Hand geändert hast, bleibt in jedem Fall.
 
-Unter **Mehr → Doppelte Einträge** findest du Paare, die vermutlich dieselbe Person sind. Du
+Unter **Mehr → Weitere Funktionen → Doppelte Einträge** findest du Paare, die vermutlich dieselbe Person sind. Du
 führst sie zusammen oder bestätigst, dass es verschiedene Personen sind. Beim Zusammenführen
-geht nichts verloren; beim Kontakt steht **Wieder trennen**. Unter **Mehr → Übernommene
+geht nichts verloren; beim Kontakt steht **Wieder trennen**. Unter **Mehr → Weitere Funktionen → Übernommene
 Kontakte** siehst du, woher deine Kontakte stammen, legst fest, welche Quelle bei Abweichungen
 gilt, und kannst einen Import als Ganzes zurücknehmen.
 
 ### Ein Kontakt lässt sich nicht verbinden
 
-Unter **Mehr → Verbindung prüfen** siehst du, ob das Netz, in dem du gerade bist, direkte
+Unter **Mehr → Weitere Funktionen → Verbindung prüfen** siehst du, ob das Netz, in dem du gerade bist, direkte
 Verbindungen zulässt. Im Mobilfunk und in Firmennetzen ist das oft nicht der Fall. Die Prüfung
 dauert einige Sekunden, baut keine Verbindung zu einem Kontakt auf und zeigt keine Adressen.
 Meldet sie ein schwieriges oder gesperrtes Netz, hilft ein anderes Netz (zum Beispiel das WLAN

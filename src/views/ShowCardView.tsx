@@ -12,10 +12,11 @@ import { BusinessCard } from '../ui/BusinessCard';
 import { Icon } from '../ui/Icon';
 import { ReceivedCards } from '../ui/ReceivedCards';
 import { SharePicker } from '../ui/SharePicker';
-import { useQrCode, useShareLink } from '../ui/share';
+import { useMissingNumber } from '../ui/MissingNumber';
+import { cardText, useQrCode, useShareLink } from '../ui/share';
 import { buildCardLink } from '../config';
 import { href } from '../router';
-import { describeShare } from '../model/fields';
+import { describeShare, describeVisible } from '../model/fields';
 import { displayNameOfCard } from '../model/contact';
 import { projectFields } from '../utils/policy';
 import { ensureShowLink, findShowLink, tokenOf } from '../pub/auto-link';
@@ -29,7 +30,9 @@ export const ShowCardView: React.FC = () => {
   const link = findShowLink(appState.links);
   const [url, setUrl] = useState('');
   const qr = useQrCode(url);
-  const { share, copy } = useShareLink(url, 'Meine Kontaktdaten, immer aktuell:');
+  const shown = link ? projectFields(appState.myCard, link.fields) : {};
+  const { share, copy } = useShareLink(url, cardText(shown));
+  const number = useMissingNumber(link?.fields ?? []);
 
   useEffect(() => {
     let stopped = false;
@@ -55,7 +58,6 @@ export const ShowCardView: React.FC = () => {
     };
   }, []);
 
-  const shown = link ? projectFields(appState.myCard, link.fields) : {};
   const waiting = Object.keys(appState.received ?? {}).length;
   const ownName = displayNameOfCard(appState.myCard);
 
@@ -69,6 +71,8 @@ export const ShowCardView: React.FC = () => {
         )}
       </BusinessCard>
 
+      {number.hint && <div className="section">{number.hint}</div>}
+
       <p className="center show-hint">
         Mit der Kamera scannen lassen. Die andere Person braucht keine App und kann dir ihre Karte gleich
         zurückschicken.
@@ -81,11 +85,11 @@ export const ShowCardView: React.FC = () => {
       )}
 
       <div className="actions actions-center">
-        <button type="button" className="btn btn-primary" onClick={() => void share()} disabled={!url}>
+        <button type="button" className="btn btn-primary" onClick={() => { void number.flush(); void share(); }} disabled={!url}>
           <Icon name="link" />
           Karte verschicken
         </button>
-        <button type="button" className="btn" onClick={() => void copy()} disabled={!url}>
+        <button type="button" className="btn" onClick={() => { void number.flush(); void copy(); }} disabled={!url}>
           Link kopieren
         </button>
       </div>
@@ -104,6 +108,7 @@ export const ShowCardView: React.FC = () => {
             <span className="group-count">{describeShare(link.fields)}</span>
           </summary>
           <div className="group-body stack">
+            <p className="small">Gerade zu sehen: {describeVisible(appState.myCard, link.fields)}.</p>
             <SharePicker
               value={link.fields}
               onChange={(fields) => void store.setLinkFields(link.id, fields)}

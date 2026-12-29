@@ -5,10 +5,10 @@
  */
 
 import { test, expect, type Page } from '@playwright/test';
-import { openApp, onboard, fillCard, connect, sectionByTitle, CONNECT_TIMEOUT } from './helpers';
+import { openApp, onboard, fillCard, connect, sectionByTitle, CONNECT_TIMEOUT, openMore } from './helpers';
 
 async function setUpTrust(otto: Page): Promise<void> {
-  await otto.goto('/#/mehr');
+  await openMore(otto);
   await otto.getByRole('link', { name: /Wiederherstellung über Vertraute/ }).click();
   await expect(otto.getByText('könnten dein Adressbuch auch ohne dich lesen')).toBeVisible();
   await otto.getByLabel('Anna Muster').check();
@@ -90,7 +90,7 @@ test('Gerät verloren: zwei Vertraute geben das Adressbuch zurück, Kontakte ver
   await neu.page.getByRole('button', { name: 'Adressbuch wiederherstellen' }).click();
 
   // Das Adressbuch ist zurück: Name, Kontakte, private Notiz
-  await expect(neu.page.locator('h1')).toHaveText('P2P Adressbuch von Otto Vermittler', { timeout: 20000 });
+  await expect(neu.page.locator('h1')).toHaveText('Adressbuch von Otto Vermittler', { timeout: 20000 });
   await expect(neu.page.getByText('2 Kontakte', { exact: true })).toBeVisible();
   const annaZeile = neu.page.getByRole('link', { name: /Anna Muster/ });
   // Mit dem wiederhergestellten Schlüssel verbinden sich die Kontakte von selbst
@@ -100,7 +100,7 @@ test('Gerät verloren: zwei Vertraute geben das Adressbuch zurück, Kontakte ver
   await expect(sectionByTitle(neu.page, 'Angaben')).toContainText('+49 151 1111111');
 
   // Die Einrichtung gilt weiter
-  await neu.page.goto('/#/mehr');
+  await openMore(neu.page);
   await expect(neu.page.getByRole('link', { name: /Wiederherstellung über Vertraute/ })).toContainText('2 Vertraute, 2 müssen helfen');
 
   await neu.context.close();
@@ -134,7 +134,7 @@ test('Vertraute ändern und aufheben: Ausgeschiedene löschen, was sie aufbewahr
   await anna.page.getByRole('link', { name: /Otto Vermittler/ }).click();
   await expect(anna.page.getByTestId('custody-note')).toHaveCount(0, { timeout: 15000 });
 
-  await otto.page.goto('/#/mehr');
+  await openMore(otto.page);
   await expect(otto.page.getByRole('link', { name: /Wiederherstellung über Vertraute/ })).toContainText('Nicht eingerichtet');
 
   await otto.context.close();

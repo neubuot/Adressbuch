@@ -14,7 +14,7 @@ import { appLink } from "./share";
 import { Icon } from "./Icon";
 
 const RECOMMEND_TEXT =
-  "Ich nutze das P2P Adressbuch: Jeder pflegt seine eigene Kontaktkarte, und bei den anderen ist sie immer aktuell. Ohne Konto, die Daten bleiben auf dem eigenen Gerät. Probier es aus:";
+  "Ich nutze dieses Adressbuch: Jeder pflegt seine eigene Kontaktkarte, und bei den anderen ist sie immer aktuell. Ohne Konto, die Daten bleiben auf dem eigenen Gerät. Probier es aus:";
 
 export const InviteFriends: React.FC = () => {
   const ref = useRef<HTMLDialogElement>(null);
@@ -86,7 +86,7 @@ export const InviteFriends: React.FC = () => {
               </h2>
               <p className="small">
                 Je mehr deiner Kontakte mitmachen, desto seltener stimmt eine
-                Nummer oder Adresse nicht mehr. Wie möchtest du einladen?
+                Nummer oder Adresse nicht mehr.
               </p>
               <div className="invite-choices">
                 <button
@@ -95,14 +95,17 @@ export const InviteFriends: React.FC = () => {
                   onClick={show}
                 >
                   <span className="option-title">
-                    <Icon name="qr" size={20} /> Meine Karte zeigen oder schicken
+                    <Icon name="qr" size={20} /> Meine Karte schicken
                   </span>
                   <span className="option-desc">
-                    Am schnellsten: Code scannen lassen oder Link schicken. Die
-                    Person braucht keine App und kann dir ihre Karte gleich
-                    zurückschicken.
+                    Als Link oder als Code zum Scannen. Die Person braucht keine
+                    App und kann dir ihre Karte gleich zurückschicken.
                   </span>
                 </button>
+              </div>
+              <details className="group">
+                <summary>Andere Wege</summary>
+                <div className="group-body invite-choices">
                 <button
                   type="button"
                   className="invite-choice"
@@ -123,12 +126,13 @@ export const InviteFriends: React.FC = () => {
                     Einladen und gleich verbinden
                   </span>
                   <span className="option-desc">
-                    Die Person erhält deine Kontaktdaten und hält sie von selbst
-                    aktuell. Du legst im nächsten Schritt fest, was sie von dir
+                    Danach bleiben beide Karten aktuell, und ihr könnt chatten.
+                    Du legst im nächsten Schritt fest, was die Person von dir
                     sieht.
                   </span>
                 </button>
-              </div>
+                </div>
+              </details>
               <div className="actions">
                 <button type="button" className="btn btn-quiet" onClick={close}>
                   Abbrechen

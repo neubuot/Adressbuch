@@ -3,7 +3,8 @@
  */
 
 import { Section } from './Page';
-import { useInstall } from '../pwa';
+import { HOME_SCREEN_STEPS, useInstall } from '../pwa';
+import { href } from '../router';
 import { useAppContext } from '../context/AppContext';
 
 export const InstallCard: React.FC = () => {
@@ -37,11 +38,26 @@ export const InstallCard: React.FC = () => {
           </button>
         )}
         {state === 'ios' && (
-          <ol className="small stack-s" style={{ listStyle: 'decimal', paddingLeft: '1.25rem' }}>
-            <li>Öffne diese Seite in Safari.</li>
-            <li>Tippe unten auf „Teilen“ (das Quadrat mit dem Pfeil nach oben).</li>
-            <li>Wähle „Zum Home-Bildschirm“ und bestätige mit „Hinzufügen“.</li>
-          </ol>
+          <div className="note note-accent" data-testid="ios-steps">
+            <p className="note-title">Auf dem iPhone ist das ein Umzug</p>
+            <p className="small">
+              Die App auf dem Home-Bildschirm beginnt mit einem leeren Adressbuch. Nimm Karte und Kontakte deshalb mit.
+              Deine Chats kommen nicht mit, sie stehen nicht in der Sicherung.
+            </p>
+            <ol className="small stack-s numbered">
+              <li>
+                <a href={href('mehr', 'sicherung')}>Speichere hier eine Sicherung</a> und merk dir das Passwort.
+              </li>
+              {HOME_SCREEN_STEPS.map((step) => (
+                <li key={step}>{step}</li>
+              ))}
+              <li>
+                Öffne die App vom Home-Bildschirm, tippe auf „Ich habe schon ein Adressbuch“ und stelle die Sicherung
+                wieder her.
+              </li>
+              <li>Nutze danach nur noch die App vom Home-Bildschirm, nicht mehr Safari.</li>
+            </ol>
+          </div>
         )}
         {state === 'manual' && (
           <p className="small muted">
